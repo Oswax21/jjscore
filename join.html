@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Join Open Play — PickleRON</title>
+<meta name="claude:search" content="A check-in page for a pickleball open play session. A player scans a QR code at the court, lands here, types their name, picks an avatar icon, and can optionally take a selfie with their phone camera. Submitting sends them to the organizer's queue app. Also known as a player check-in form, sign-up sheet, or roster join page.">
+<style>
+:root{--bg:#0e1117;--card:#171c26;--card2:#1f2632;--line:#2b3340;--tx:#e8edf5;--dim:#8793a5;--acc:#d4f514;--warn:#ff7b72}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input{font:inherit;color:inherit}
+.wrap{max-width:460px;margin:0 auto;padding:26px 16px 60px}
+.mut{color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hd{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.ball{width:24px;height:24px;border-radius:50%;background:var(--acc);position:relative;flex:none}
+.ball::after{content:"";position:absolute;inset:4px;border-radius:50%;border:2px dotted #0e1117;opacity:.55}
+h1{margin:0;font-size:21px;letter-spacing:-.02em}
+.sub{color:var(--dim);font-size:14px;margin-bottom:24px}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin:0 0 9px}
+.fld{width:100%;background:var(--card);border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:22px}
+.icons{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:22px}
+.icons button{aspect-ratio:1;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:23px;display:grid;place-items:center}
+.icons button.on{background:rgba(212,245,20,.14);border-color:var(--acc)}
+.selfie{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:22px}
+.av{width:62px;height:62px;border-radius:50%;flex:none;overflow:hidden;background:var(--card2);display:grid;place-items:center;font-size:27px}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.selfie .tx{flex:1;min-width:0}
+.selfie .tx b{display:block;font-size:14px}
+.selfie .tx span{font-size:12px;color:var(--dim)}
+.pick{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 15px;font-size:13px;font-weight:700;flex:none}
+.btn{display:block;width:100%;padding:16px;border-radius:13px;background:var(--acc);color:#111;font-weight:800;text-align:center;font-size:16px}
+.btn:disabled{opacity:.35}
+.msg{margin-top:14px;font-size:13px;text-align:center;min-height:19px}
+.msg.err{color:var(--warn)}
+.done{text-align:center;padding:50px 10px}
+.done .big{font-size:23px;font-weight:800;margin:18px 0 8px}
+input[type=file]{display:none}
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+(function(){
+"use strict";
+var SUPA="https://updxykujarvbvrcnbvkr.supabase.co";
+var KEY="sb_publishable_-2DVKYXD7_N9fPCltaLGpQ_8uhicDAM";
+var ICONS=["🏓","🔥","⚡","⭐","🦅","🐯","🦈","🚀","👑","🍀","🎯","🧊"];
+var app=document.getElementById("app");
+var code=(new URLSearchParams(location.search).get("s")||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+var icon=ICONS[Math.floor(Math.random()*ICONS.length)], photo=null, sending=false;
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+
+if(!code){
+  app.innerHTML='<div class="done"><div class="big">No session code</div><div class="mut">Scan the QR code the organizer is showing. Opening this page directly won\'t work.</div></div>';
+  return;
+}
+
+function form(){
+  app.innerHTML=
+    '<div class="hd"><div class="ball"></div><h1>Join open play</h1></div>'+
+    '<div class="sub">Session '+esc(code)+'</div>'+
+    '<div class="lbl">Your name</div>'+
+    '<input class="fld" id="nm" placeholder="How people call you" autocomplete="name" maxlength="24" enterkeyhint="done">'+
+    '<div class="lbl">Pick your icon</div>'+
+    '<div class="icons" id="ic">'+ICONS.map(function(x,i){return '<button data-i="'+i+'" class="'+(ICONS[i]===icon?"on":"")+'">'+x+'</button>'}).join("")+'</div>'+
+    '<div class="lbl">Selfie (optional)</div>'+
+    '<div class="selfie"><div class="av" id="av">'+(photo?'<img src="'+photo+'" alt="">':icon)+'</div>'+
+      '<div class="tx"><b>'+(photo?"Looking good":"No photo yet")+'</b><span>'+(photo?"Tap retake to change it":"Your icon will be used instead")+'</span></div>'+
+      '<button class="pick" id="shot">'+(photo?"Retake":"Take one")+'</button></div>'+
+    '<input type="file" id="f" accept="image/*" capture="user">'+
+    '<button class="btn" id="go">I\'m here &mdash; add me</button>'+
+    '<div class="msg" id="msg"></div>';
+
+  document.getElementById("ic").addEventListener("click",function(e){
+    var b=e.target.closest("[data-i]"); if(!b)return;
+    icon=ICONS[parseInt(b.dataset.i,10)];
+    var nmv=document.getElementById("nm").value; form(); document.getElementById("nm").value=nmv;
+  });
+  var f=document.getElementById("f");
+  document.getElementById("shot").onclick=function(){f.click()};
+  f.onchange=function(){
+    var file=f.files&&f.files[0]; if(!file)return;
+    var msg=document.getElementById("msg"); msg.className="msg"; msg.textContent="Processing photo…";
+    var img=new Image(), u=URL.createObjectURL(file);
+    img.onload=function(){
+      var s=Math.min(img.width,img.height), cv=document.createElement("canvas");
+      cv.width=cv.height=300;
+      cv.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,300,300);
+      photo=cv.toDataURL("image/jpeg",0.7);
+      URL.revokeObjectURL(u);
+      var nmv=document.getElementById("nm").value; form(); document.getElementById("nm").value=nmv;
+    };
+    img.onerror=function(){URL.revokeObjectURL(u);msg.className="msg err";msg.textContent="Couldn't read that photo. Try again or skip it."};
+    img.src=u;
+  };
+  document.getElementById("go").onclick=send;
+  document.getElementById("nm").addEventListener("keydown",function(e){if(e.key==="Enter")send()});
+}
+
+function send(){
+  if(sending)return;
+  var nm=document.getElementById("nm").value.trim();
+  var msg=document.getElementById("msg");
+  if(!nm){msg.className="msg err";msg.textContent="Type your name first.";return}
+  sending=true;
+  var btn=document.getElementById("go"); btn.disabled=true; btn.textContent="Sending…";
+  msg.className="msg"; msg.textContent="";
+  fetch(SUPA+"/rest/v1/players",{
+    method:"POST",
+    headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Prefer":"return=minimal"},
+    body:JSON.stringify({session_code:code,name:nm,icon:icon,photo:photo})
+  }).then(function(r){
+    if(!r.ok)return r.text().then(function(t){throw new Error(t||("HTTP "+r.status))});
+    app.innerHTML='<div class="done"><div class="av" style="width:92px;height:92px;font-size:42px;margin:0 auto">'+
+      (photo?'<img src="'+photo+'" alt="">':icon)+'</div>'+
+      '<div class="big">You\'re in, '+esc(nm)+'</div>'+
+      '<div class="mut">You\'ll show up on the organizer\'s screen. Watch the court display for when you\'re up.</div></div>';
+  }).catch(function(e){
+    sending=false; btn.disabled=false; btn.textContent="I'm here — add me";
+    msg.className="msg err";
+    msg.textContent="Couldn't send: "+(e.message||"no connection")+". Check your signal and try again, or ask the organizer to add you manually.";
+  });
+}
+form();
+})();
+</script>
+</body>
+</html>

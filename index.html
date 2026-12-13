@@ -16,7 +16,16 @@ input{font:inherit;color:inherit}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.02em}
 .mut{color:var(--dim)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.avt{border-radius:50%;overflow:hidden;background:var(--card2);display:grid;place-items:center;flex:none;line-height:1}
+.avt img{width:100%;height:100%;object-fit:cover;display:block}
+.duo{display:flex;gap:8px;margin-bottom:14px}
+.duo .btn{margin:0}
+.icons{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.icons button{aspect-ratio:1;border-radius:12px;background:var(--card2);border:1px solid var(--line);font-size:22px;display:grid;place-items:center}
+.icons button.on{background:rgba(212,245,20,.14);border-color:var(--acc)}
+.avb{padding:0;flex:none}
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -82,10 +91,15 @@ nav button[aria-selected="true"]{color:var(--acc)}
 .bigh{text-align:center;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--acc);margin-bottom:20px}
 .bigc{border:1px solid var(--line);border-radius:18px;padding:20px 16px;margin-bottom:14px;background:var(--card)}
 .bigct{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);text-align:center;margin-bottom:15px}
-.bigt{font-size:25px;font-weight:800;text-align:center;line-height:1.25}
-.bigv{text-align:center;font-size:12px;font-weight:800;letter-spacing:.22em;color:var(--dim);padding:11px 0}
+.bigr{display:flex;gap:12px}
+.bigp{flex:1;min-width:0;text-align:center}
+.bigp .avt{margin:0 auto 9px}
+.bigt{font-size:18px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bigv{text-align:center;font-size:12px;font-weight:800;letter-spacing:.22em;color:var(--dim);padding:13px 0}
 .bigf{text-align:center;font-size:19px;font-weight:700;color:var(--dim);padding:6px 0}
-.bignx{font-size:19px;font-weight:700;line-height:1.75;text-align:center}
+.bignq{display:flex;flex-direction:column;gap:11px}
+.bignr{display:flex;align-items:center;gap:12px;font-size:19px}
+.bignn{width:22px;font-size:13px;font-weight:800;color:var(--dim)}
 .bigx{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px 36px;font-weight:700;z-index:81}
 </style>
 <div class="big" id="big"><div class="bigw" id="bigin"></div><button class="bigx" id="bigx">Back to controls</button></div>
@@ -94,11 +108,21 @@ nav button[aria-selected="true"]{color:var(--acc)}
 (function(){
 "use strict";
 var LS="pbq_openplay_v1";
-var S=null, TAB="court";
+var SUPA="https://updxykujarvbvrcnbvkr.supabase.co";
+var KEY="sb_publishable_-2DVKYXD7_N9fPCltaLGpQ_8uhicDAM";
+var ICONS=["🏓","🔥","⚡","⭐","🦅","🐯","🦈","🚀","👑","🍀","🎯","🧊"];
+var S=null, TAB="court", poll=null;
+function randIcon(){return ICONS[Math.floor(Math.random()*ICONS.length)]}
+function newCode(){var c="",A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";for(var i=0;i<5;i++)c+=A.charAt(Math.floor(Math.random()*A.length));return c}
+function avatar(p,sz){
+  var s=sz||34;
+  return '<div class="avt" style="width:'+s+'px;height:'+s+'px;font-size:'+Math.round(s*0.5)+'px">'+
+    (p.photo?'<img src="'+p.photo+'" alt="">':(p.icon||"🏓"))+'</div>';
+}
 
 function uid(){return Math.random().toString(36).slice(2,9)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null}}
+function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{var r=localStorage.getItem(LS);if(!r)return null;var o=JSON.parse(r);if(!o||!Array.isArray(o.players))return null;return o}catch(e){return null}}
 S=load()||fresh();
@@ -254,7 +278,10 @@ function menuSheet(){
   document.getElementById("endS").onclick=function(){
     openSheet('<div class="sh-t">End the session?</div><div class="sh-s">Every name, score and ranking is wiped. This cannot be undone.</div>'+
       '<button class="btn danger" id="yesEnd">Yes, clear everything</button><button class="btn ghost" data-close="1" style="margin-top:8px">Keep playing</button>');
-    document.getElementById("yesEnd").onclick=function(){S=fresh();save();closeSheet();TAB="court";render()};
+    document.getElementById("yesEnd").onclick=function(){
+      wipeRemote(); if(poll)clearInterval(poll); poll=null;
+      S=fresh();save();closeSheet();TAB="court";render();
+    };
   };
 }
 
@@ -270,7 +297,8 @@ function vCourt(){
       '<button class="btn" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button>';
   }
   var w=waiting(), top=maxCourt(), h="";
-  h+='<button class="btn ghost" id="showBig" style="margin-bottom:14px">Show player screen</button>';
+  h+='<div class="duo"><button class="btn ghost" id="showQR">Scan to join</button>'+
+     '<button class="btn ghost" id="showBig">Player screen</button></div>';
   for(var c=1;c<=top;c++){
     var m=matchOn(c);
     if(m){
@@ -317,7 +345,8 @@ function vPlayers(){
 }
 function prow(p){
   var b=busySet(), playing=!!b[p.id];
-  return '<div class="prow"><div class="pi"><b>'+esc(p.name)+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
+  return '<div class="prow"><button class="avb" data-ico="'+p.id+'">'+avatar(p,38)+'</button>'+
+    '<div class="pi"><b>'+esc(p.name)+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
     '<button class="tog '+(p.out?"":"on")+'" data-out="'+p.id+'">'+(p.out?"Sit out":"Playing")+'</button>'+
     '<button class="del" data-del="'+p.id+'" aria-label="Remove">&times;</button></div>';
 }
@@ -329,7 +358,7 @@ function vRank(){
   var h='<div class="card" style="padding:12px 14px"><div class="mut" style="font-size:13px">Ranked by <b style="color:var(--tx)">total points banked</b>. Your team\'s score goes to your name whether you won or lost. Average per game is there so nobody argues about who played more.</div></div>';
   h+='<div class="card" style="padding:4px 0">'+r.map(function(p,i){
     var pc=mx?Math.max(4,Math.round(p.pts/mx*100)):4;
-    return '<div class="rrow"><span class="rk '+(i<3?"top":"")+'">'+(i+1)+'</span>'+
+    return '<div class="rrow"><span class="rk '+(i<3?"top":"")+'">'+(i+1)+'</span>'+avatar(p,36)+
       '<div class="rb"><div class="rn"><b>'+esc(p.name)+'</b><span class="mut">'+p.g+' g &middot; '+avg(p)+' avg</span></div>'+
       '<div class="bar"><i style="width:'+pc+'%"></i></div></div>'+
       '<span class="rp">'+p.pts+'</span></div>';
@@ -339,22 +368,85 @@ function vRank(){
   return h;
 }
 
+/* ---------- check-in sync ---------- */
+function startPoll(){if(poll)clearInterval(poll);if(!S.code)return;pollOnce();poll=setInterval(pollOnce,4000)}
+function pollOnce(){
+  if(!S.code)return;
+  fetch(SUPA+"/rest/v1/players?session_code=eq."+encodeURIComponent(S.code)+"&select=id,name,icon,photo&order=created_at",
+    {headers:{"apikey":KEY,"Authorization":"Bearer "+KEY}})
+  .then(function(r){return r.ok?r.json():null})
+  .then(function(rows){
+    if(!rows||!rows.length)return;
+    var have={},add=0;
+    S.players.forEach(function(p){if(p.rid)have[p.rid]=1});
+    rows.forEach(function(r){
+      if(have[r.id])return;
+      var nm=String(r.name||"").slice(0,24); if(!nm)return;
+      if(S.players.some(function(p){return p.name.toLowerCase()===nm.toLowerCase()}))return;
+      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
+      add++;
+    });
+    if(add){save();render()}
+  }).catch(function(){});
+}
+function wipeRemote(){
+  if(!S.code)return;
+  try{fetch(SUPA+"/rest/v1/players?session_code=eq."+encodeURIComponent(S.code),
+    {method:"DELETE",headers:{"apikey":KEY,"Authorization":"Bearer "+KEY}})}catch(e){}
+}
+function qrSheet(){
+  var url=location.origin+"/join.html?s="+S.code;
+  openSheet('<div class="sh-t">Scan to join</div><div class="sh-s">Players scan this with their phone camera</div>'+
+    '<div id="qr" style="background:#fff;padding:14px;border-radius:14px;width:-moz-fit-content;width:fit-content;margin:0 auto 14px"></div>'+
+    '<div style="text-align:center;font-size:25px;font-weight:800;letter-spacing:.14em">'+esc(S.code)+'</div>'+
+    '<div class="sh-s" style="text-align:center;word-break:break-all;margin-top:6px">'+esc(url)+'</div>'+
+    '<button class="btn ghost" id="cpj">Copy link</button>'+
+    '<button class="btn ghost" data-close="1" style="margin-top:8px">Close</button>');
+  var el=document.getElementById("qr");
+  if(window.QRCode){try{new QRCode(el,{text:url,width:210,height:210})}catch(e){el.innerHTML='<span style="color:#111;font-size:13px">QR failed &mdash; use the link</span>'}}
+  else el.innerHTML='<span style="color:#111;font-size:13px">QR library offline &mdash; use the link below</span>';
+  document.getElementById("cpj").onclick=function(){
+    var b=this;
+    try{navigator.clipboard.writeText(url).then(function(){b.textContent="Copied"},function(){b.textContent="Copy failed"})}catch(e){b.textContent="Copy failed"}
+  };
+}
+function iconSheet(pid){
+  var p=byId(pid); if(!p)return;
+  openSheet('<div class="sh-t">'+esc(p.name)+'</div><div class="sh-s">Pick an icon</div>'+
+    '<div class="icons" id="icg">'+ICONS.map(function(x){return '<button data-ic="'+x+'" class="'+(p.icon===x?"on":"")+'">'+x+'</button>'}).join("")+'</div>'+
+    (p.photo?'<button class="btn ghost" id="rmph">Use icon instead of photo</button>':'')+
+    '<button class="btn ghost" data-close="1" style="margin-top:8px">Close</button>');
+  document.getElementById("icg").addEventListener("click",function(e){
+    var b=e.target.closest("[data-ic]"); if(!b)return;
+    p.icon=b.dataset.ic; save(); closeSheet(); render();
+  });
+  var rm=document.getElementById("rmph");
+  if(rm)rm.onclick=function(){p.photo=null;save();closeSheet();render()};
+}
+
 /* ---------- player screen ---------- */
 var big=document.getElementById("big"), bigin=document.getElementById("bigin");
-function nm(ids){return ids.map(function(i){var p=byId(i);return esc(p?p.name:"?")}).join(" &amp; ")}
+function bigTeam(ids){
+  return '<div class="bigr">'+ids.map(function(i){
+    var p=byId(i);
+    return '<div class="bigp">'+(p?avatar(p,58):'')+'<div class="bigt">'+esc(p?p.name:"?")+'</div></div>';
+  }).join("")+'</div>';
+}
 function renderBig(){
   var top=maxCourt(), h='<div class="bigh">PickleRON &middot; now playing</div>';
   for(var c=1;c<=top;c++){
     var m=matchOn(c);
     if(!m&&c>S.courts)continue;
     h+='<div class="bigc"><div class="bigct">Court '+c+'</div>';
-    h+=m?('<div class="bigt">'+nm(m.a)+'</div><div class="bigv">VS</div><div class="bigt">'+nm(m.b)+'</div>')
+    h+=m?(bigTeam(m.a)+'<div class="bigv">VS</div>'+bigTeam(m.b))
        :'<div class="bigf">Court free</div>';
     h+='</div>';
   }
   var w=waiting();
-  h+='<div class="bigh" style="margin-top:24px">Next up</div><div class="bigc"><div class="bignx">'+
-     (w.length?w.map(function(p,i){return (i+1)+". "+esc(p.name)}).join("<br>"):'<span class="mut">Nobody waiting</span>')+'</div></div>';
+  h+='<div class="bigh" style="margin-top:24px">Next up</div><div class="bigc">'+
+     (w.length?('<div class="bignq">'+w.map(function(p,i){
+       return '<div class="bignr"><span class="bignn">'+(i+1)+'</span>'+avatar(p,38)+'<b>'+esc(p.name)+'</b></div>'
+     }).join("")+'</div>'):'<div class="bigf">Nobody waiting</div>')+'</div>';
   bigin.innerHTML=h;
 }
 document.getElementById("bigx").onclick=function(){big.classList.remove("on")};
@@ -368,6 +460,7 @@ function render(){
 
   if(big.classList.contains("on"))renderBig();
   var sb=document.getElementById("showBig"); if(sb)sb.onclick=function(){renderBig();big.classList.add("on")};
+  var sq=document.getElementById("showQR"); if(sq)sq.onclick=qrSheet;
   var gp=document.getElementById("goPlayers"); if(gp)gp.onclick=function(){TAB="players";render()};
   var cr=document.getElementById("crtRow2");
   if(cr)cr.addEventListener("click",function(e){
@@ -377,7 +470,7 @@ function render(){
   });
   var st=document.getElementById("startS"); if(st)st.onclick=function(){
     if(activeCount()<4)return;
-    S.started=true;S.startedAt=Date.now();save();render();
+    S.started=true;S.startedAt=Date.now();S.code=newCode();save();startPoll();render();
   };
   var f=document.getElementById("addF");
   if(f)f.onsubmit=function(e){
@@ -385,14 +478,15 @@ function render(){
     var i=document.getElementById("addI"), v=i.value.trim();
     if(!v)return;
     if(S.players.some(function(p){return p.name.toLowerCase()===v.toLowerCase()})){i.value="";return}
-    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,partners:[]});
+    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,partners:[],icon:randIcon(),photo:null});
     i.value="";save();render();
     setTimeout(function(){var n=document.getElementById("addI");if(n)n.focus()},0);
   };
 }
 view.addEventListener("click",function(e){
-  var t=e.target.closest("[data-fin],[data-sw],[data-out],[data-del],[data-start]");
+  var t=e.target.closest("[data-fin],[data-sw],[data-out],[data-del],[data-start],[data-ico]");
   if(!t)return;
+  if(t.dataset.ico)return iconSheet(t.dataset.ico);
   if(t.dataset.start){if(startCourt(parseInt(t.dataset.start,10))){save();render()}return}
   if(t.dataset.fin)return scoreSheet(t.dataset.fin);
   if(t.dataset.sw){var q=t.dataset.sw.split("|");return swapSheet(q[0],q[1])}
@@ -418,6 +512,7 @@ document.getElementById("t-court").onclick=function(){TAB="court";render()};
 document.getElementById("t-players").onclick=function(){TAB="players";render()};
 document.getElementById("t-rank").onclick=function(){TAB="rank";render()};
 document.getElementById("menuBtn").onclick=menuSheet;
+if(S.started&&S.code)startPoll();
 render();
 })();
 </script>
