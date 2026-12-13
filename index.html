@@ -75,6 +75,21 @@ nav button[aria-selected="true"]{color:var(--acc)}
 </style>
 <div class="sheet" id="sheet"><div class="bd" data-close="1"></div><div class="pn"><div class="in" id="sheetBody"></div></div></div>
 
+<style>
+.big{position:fixed;inset:0;z-index:80;background:#0b0e14;display:none;overflow:auto;padding:24px 16px calc(96px + env(safe-area-inset-bottom))}
+.big.on{display:block}
+.bigw{max-width:560px;margin:0 auto}
+.bigh{text-align:center;font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--acc);margin-bottom:20px}
+.bigc{border:1px solid var(--line);border-radius:18px;padding:20px 16px;margin-bottom:14px;background:var(--card)}
+.bigct{font-size:12px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);text-align:center;margin-bottom:15px}
+.bigt{font-size:25px;font-weight:800;text-align:center;line-height:1.25}
+.bigv{text-align:center;font-size:12px;font-weight:800;letter-spacing:.22em;color:var(--dim);padding:11px 0}
+.bigf{text-align:center;font-size:19px;font-weight:700;color:var(--dim);padding:6px 0}
+.bignx{font-size:19px;font-weight:700;line-height:1.75;text-align:center}
+.bigx{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom));background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px 36px;font-weight:700;z-index:81}
+</style>
+<div class="big" id="big"><div class="bigw" id="bigin"></div><button class="bigx" id="bigx">Back to controls</button></div>
+
 <script>
 (function(){
 "use strict";
@@ -120,20 +135,20 @@ function freeCourt(){
   for(var c=1;c<=S.courts;c++)if(!used[c])return c;
   return S.matches.length+1;
 }
-function fillCourts(){
-  var guard=0;
-  while(S.matches.length<S.courts && guard++<20){
-    var f=pickFour(); if(!f)break;
-    var pr=pairUp(f);
-    S.matches.push({id:uid(),court:freeCourt(),a:[pr[0][0].id,pr[0][1].id],b:[pr[1][0].id,pr[1][1].id]});
-  }
+function startCourt(c){
+  var f=pickFour(); if(!f)return false;
+  var pr=pairUp(f);
+  S.matches.push({id:uid(),court:c,a:[pr[0][0].id,pr[0][1].id],b:[pr[1][0].id,pr[1][1].id]});
   S.matches.sort(function(x,y){return x.court-y.court});
+  return true;
 }
+function matchOn(c){for(var i=0;i<S.matches.length;i++)if(S.matches[i].court===c)return S.matches[i];return null}
+function maxCourt(){var m=S.courts;S.matches.forEach(function(x){if(x.court>m)m=x.court});return m}
 function finishMatch(mid,sa,sb){
   var m=null;for(var i=0;i<S.matches.length;i++)if(S.matches[i].id===mid)m=S.matches[i];
   if(!m)return;
   var A=m.a.map(byId), B=m.b.map(byId);
-  if(A.indexOf(null)>-1||B.indexOf(null)>-1){S.matches=S.matches.filter(function(x){return x.id!==mid});fillCourts();save();render();return}
+  if(A.indexOf(null)>-1||B.indexOf(null)>-1){S.matches=S.matches.filter(function(x){return x.id!==mid});save();render();return}
   A.forEach(function(p){p.pts+=sa;p.g++;p.wait=0});
   B.forEach(function(p){p.pts+=sb;p.g++;p.wait=0});
   A[0].partners.push(A[1].id);A[1].partners.push(A[0].id);
@@ -142,7 +157,7 @@ function finishMatch(mid,sa,sb){
   var b=busySet();
   S.players.forEach(function(p){if(!p.out&&!b[p.id])p.wait++});
   S.matches=S.matches.filter(function(x){return x.id!==mid});
-  fillCourts();save();render();
+  save();render();
 }
 
 /* ---------- ranking ---------- */
@@ -229,7 +244,6 @@ function menuSheet(){
   document.getElementById("crtRow").addEventListener("click",function(e){
     var n=e.target.dataset.ct; if(!n)return;
     S.courts=parseInt(n,10);
-    if(S.started)fillCourts();
     save();closeSheet();render();
   });
   var cp=document.getElementById("copyRank");
@@ -255,19 +269,23 @@ function vCourt(){
       '<button class="btn ghost" id="goPlayers">Add players</button></div>'+
       '<button class="btn" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button>';
   }
-  var h="";
-  if(!S.matches.length){
-    h+='<div class="empty"><b>No game on court</b>You need at least 4 players available. Check the bench.</div>';
+  var w=waiting(), top=maxCourt(), h="";
+  h+='<button class="btn ghost" id="showBig" style="margin-bottom:14px">Show player screen</button>';
+  for(var c=1;c<=top;c++){
+    var m=matchOn(c);
+    if(m){
+      var A=m.a.map(byId), B=m.b.map(byId);
+      h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">tap a name to swap</span></div>';
+      h+='<div class="team">'+A.map(function(p){return '<button class="chip" data-sw="'+m.id+'|'+(p?p.id:"")+'">'+esc(p?p.name:"?")+'</button>'}).join("")+'</div>';
+      h+='<div class="vs">vs</div>';
+      h+='<div class="team">'+B.map(function(p){return '<button class="chip" data-sw="'+m.id+'|'+(p?p.id:"")+'">'+esc(p?p.name:"?")+'</button>'}).join("")+'</div>';
+      h+='<button class="btn" data-fin="'+m.id+'" style="margin-top:14px">Game finished &mdash; enter score</button></div>';
+    } else if(c<=S.courts){
+      h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">free</span></div>'+
+        '<button class="btn" data-start="'+c+'" '+(w.length<4?"disabled":"")+'>'+
+        (w.length<4?"Need "+(4-w.length)+" more on the bench":"Start game on court "+c)+'</button></div>';
+    }
   }
-  S.matches.forEach(function(m){
-    var A=m.a.map(byId), B=m.b.map(byId);
-    h+='<div class="match"><div class="mh"><span class="ct">Court '+m.court+'</span><span class="mut">tap a name to swap</span></div>';
-    h+='<div class="team">'+A.map(function(p){return '<button class="chip" data-sw="'+m.id+'|'+(p?p.id:"")+'">'+esc(p?p.name:"?")+'</button>'}).join("")+'</div>';
-    h+='<div class="vs">vs</div>';
-    h+='<div class="team">'+B.map(function(p){return '<button class="chip" data-sw="'+m.id+'|'+(p?p.id:"")+'">'+esc(p?p.name:"?")+'</button>'}).join("")+'</div>';
-    h+='<button class="btn" data-fin="'+m.id+'" style="margin-top:14px">Game finished &mdash; enter score</button></div>';
-  });
-  var w=waiting();
   h+='<div class="lbl">Bench &middot; '+w.length+'</div>';
   if(!w.length){h+='<div class="card mut" style="text-align:center">Nobody waiting.</div>'}
   else{
@@ -321,6 +339,26 @@ function vRank(){
   return h;
 }
 
+/* ---------- player screen ---------- */
+var big=document.getElementById("big"), bigin=document.getElementById("bigin");
+function nm(ids){return ids.map(function(i){var p=byId(i);return esc(p?p.name:"?")}).join(" &amp; ")}
+function renderBig(){
+  var top=maxCourt(), h='<div class="bigh">PickleRON &middot; now playing</div>';
+  for(var c=1;c<=top;c++){
+    var m=matchOn(c);
+    if(!m&&c>S.courts)continue;
+    h+='<div class="bigc"><div class="bigct">Court '+c+'</div>';
+    h+=m?('<div class="bigt">'+nm(m.a)+'</div><div class="bigv">VS</div><div class="bigt">'+nm(m.b)+'</div>')
+       :'<div class="bigf">Court free</div>';
+    h+='</div>';
+  }
+  var w=waiting();
+  h+='<div class="bigh" style="margin-top:24px">Next up</div><div class="bigc"><div class="bignx">'+
+     (w.length?w.map(function(p,i){return (i+1)+". "+esc(p.name)}).join("<br>"):'<span class="mut">Nobody waiting</span>')+'</div></div>';
+  bigin.innerHTML=h;
+}
+document.getElementById("bigx").onclick=function(){big.classList.remove("on")};
+
 /* ---------- render ---------- */
 var view=document.getElementById("view");
 function render(){
@@ -328,17 +366,18 @@ function render(){
   ["court","players","rank"].forEach(function(t){document.getElementById("t-"+t).setAttribute("aria-selected",TAB===t?"true":"false")});
   view.innerHTML = TAB==="court"?vCourt():TAB==="players"?vPlayers():vRank();
 
+  if(big.classList.contains("on"))renderBig();
+  var sb=document.getElementById("showBig"); if(sb)sb.onclick=function(){renderBig();big.classList.add("on")};
   var gp=document.getElementById("goPlayers"); if(gp)gp.onclick=function(){TAB="players";render()};
   var cr=document.getElementById("crtRow2");
   if(cr)cr.addEventListener("click",function(e){
     var k=e.target.dataset.ct; if(!k)return;
     S.courts=parseInt(k,10);
-    if(S.started)fillCourts();
     save();render();
   });
   var st=document.getElementById("startS"); if(st)st.onclick=function(){
     if(activeCount()<4)return;
-    S.started=true;S.startedAt=Date.now();fillCourts();save();render();
+    S.started=true;S.startedAt=Date.now();save();render();
   };
   var f=document.getElementById("addF");
   if(f)f.onsubmit=function(e){
@@ -347,20 +386,21 @@ function render(){
     if(!v)return;
     if(S.players.some(function(p){return p.name.toLowerCase()===v.toLowerCase()})){i.value="";return}
     S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,partners:[]});
-    i.value="";if(S.started)fillCourts();save();render();
+    i.value="";save();render();
     setTimeout(function(){var n=document.getElementById("addI");if(n)n.focus()},0);
   };
 }
 view.addEventListener("click",function(e){
-  var t=e.target.closest("[data-fin],[data-sw],[data-out],[data-del]");
+  var t=e.target.closest("[data-fin],[data-sw],[data-out],[data-del],[data-start]");
   if(!t)return;
+  if(t.dataset.start){if(startCourt(parseInt(t.dataset.start,10))){save();render()}return}
   if(t.dataset.fin)return scoreSheet(t.dataset.fin);
   if(t.dataset.sw){var q=t.dataset.sw.split("|");return swapSheet(q[0],q[1])}
   if(t.dataset.out){
     var p=byId(t.dataset.out); if(!p)return;
     var b=busySet();
     if(!p.out&&b[p.id]){alertSheet("Still on court",p.name+" is in a live game. Enter that score first, or swap them out of the match.");return}
-    p.out=!p.out; if(S.started)fillCourts(); save(); render(); return;
+    p.out=!p.out; save(); render(); return;
   }
   if(t.dataset.del){
     var d=byId(t.dataset.del); if(!d)return;
@@ -370,7 +410,7 @@ view.addEventListener("click",function(e){
       '<button class="btn danger" id="yesDel">Remove</button><button class="btn ghost" data-close="1" style="margin-top:8px">Cancel</button>');
     document.getElementById("yesDel").onclick=function(){
       S.players=S.players.filter(function(x){return x.id!==d.id});
-      if(S.started)fillCourts();save();closeSheet();render();
+      save();closeSheet();render();
     };
   }
 });
