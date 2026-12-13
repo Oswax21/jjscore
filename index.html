@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PickleRON — Pickleball Queue &amp; Ranking</title>
+<title>JJscore — Pickleball Queue &amp; Ranking</title>
 <meta name="claude:search" content="A pickleball open-play manager for one phone at the court. The organizer types in who showed up, and the app runs a fair-rotation doubles queue across one or more courts, pairing whoever has waited longest and shuffling partners. After each game the organizer enters the final score, and every point scored is banked to each player on that team, win or lose. A live ranking sorts players by total points with average points per game beside it. Also known as a court queue app, paddle stack manager, or open play rotation tracker.">
 <style>
 :root{--bg:#0e1117;--card:#171c26;--card2:#1f2632;--line:#2b3340;--tx:#e8edf5;--dim:#8793a5;--acc:#d4f514;--acc2:#7ee787;--warn:#ff7b72}
@@ -40,7 +40,7 @@ header .sub{font-size:11px;color:var(--dim);font-weight:500;letter-spacing:0}
 </style>
 <header><div class="wrap">
   <div class="ball"></div>
-  <h1>PickleRON<div class="sub" id="hsub">no session</div></h1>
+  <h1>JJscore<div class="sub" id="hsub">no session</div></h1>
   <button class="gear" id="menuBtn" aria-label="Session menu">&#9881;</button>
 </div></header>
 
@@ -272,7 +272,7 @@ function menuSheet(){
   });
   var cp=document.getElementById("copyRank");
   if(cp)cp.onclick=function(){
-    var t="PICKLERON RANKING\n"+ranked().map(function(p,i){return (i+1)+". "+p.name+" — "+p.pts+" pts ("+p.g+" games, "+avg(p)+" avg)"}).join("\n");
+    var t="JJSCORE RANKING\n"+ranked().map(function(p,i){return (i+1)+". "+p.name+" — "+p.pts+" pts ("+p.g+" games, "+avg(p)+" avg)"}).join("\n");
     try{navigator.clipboard.writeText(t).then(function(){cp.textContent="Copied";},function(){cp.textContent="Copy failed"})}catch(e){cp.textContent="Copy failed"}
   };
   document.getElementById("endS").onclick=function(){
@@ -433,7 +433,7 @@ function bigTeam(ids){
   }).join("")+'</div>';
 }
 function renderBig(){
-  var top=maxCourt(), h='<div class="bigh">PickleRON &middot; now playing</div>';
+  var top=maxCourt(), h='<div class="bigh">JJscore &middot; now playing</div>';
   for(var c=1;c<=top;c++){
     var m=matchOn(c);
     if(!m&&c>S.courts)continue;
