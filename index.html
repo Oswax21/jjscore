@@ -306,7 +306,7 @@ function swapSheet(mid,pid){
 
 function menuSheet(){
   openSheet(
-    '<div class="sh-t">Session</div><div class="sh-s">'+(S.started?S.log.length+" games played":"not started")+'</div>'+
+    '<div class="sh-t">Session</div><div class="sh-s">'+(S.started?S.log.length+" games played":"not started")+' &middot; build 19d</div>'+
     '<div class="lbl" style="margin-top:0">Courts in use</div>'+
     '<div class="crt" id="crtRow">'+[1,2,3,4,5,6].map(function(n){return '<button data-ct="'+n+'" class="'+(S.courts===n?"on":"")+'">'+n+'</button>'}).join("")+'</div>'+
     (S.log.length?'<button class="btn ghost" id="copyRank" style="margin-top:16px">Copy ranking as text</button>':"")+
