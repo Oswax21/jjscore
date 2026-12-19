@@ -58,6 +58,7 @@ main{padding-top:16px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 .btn{display:block;width:100%;padding:15px;border-radius:12px;background:var(--acc);color:#111;font-weight:700;text-align:center}
 .btn:disabled{opacity:.35}
+.btn.cmpb{background:var(--cmp);color:#fff;box-shadow:0 6px 18px rgba(90,20,245,.28)}
 .btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
 .startwrap{text-align:center;margin-top:38px}
 .startb{display:inline-block;width:auto;padding:13px 34px;font-size:15px;background:var(--cmp);color:#fff;box-shadow:0 6px 18px rgba(90,20,245,.3)}
@@ -352,8 +353,8 @@ function vCourt(){
   var top=maxCourt(), h="", nx=nextPlayers();
   var inNx={}; nx.forEach(function(p){inNx[p.id]=1});
   var w=waiting().filter(function(p){return !inNx[p.id]});
-  h+='<div class="duo"><button class="btn ghost" id="showQR">Scan to join</button>'+
-     '<button class="btn ghost" id="showBig">Player screen</button></div>';
+  h+='<button class="btn ghost" id="showQR" style="margin-bottom:10px">Scan to join</button>'+
+     '<button class="btn cmpb" id="showBig" style="margin-bottom:14px">Player screen</button>';
   h+='<div class="nxt'+(nx.length===4?'':' thin')+'"><div class="mh"><span class="ct">Up next</span>'+
      (nx.length===4?'<button class="resh" id="reshuf">Shuffle</button>':'<span class="mut">waiting for players</span>')+'</div>'+
      (nx.length===4
