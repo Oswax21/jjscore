@@ -261,6 +261,13 @@ function scoreSheet(mid){
   );
   var A=document.getElementById("scA"), B=document.getElementById("scB");
   function clamp(el){var v=parseInt(el.value,10);if(isNaN(v)||v<0)v=0;if(v>99)v=99;el.value=v;return v}
+  [A,B].forEach(function(el){
+    el.addEventListener("focus",function(){
+      if(el.value==="0"||el.value===0)el.value="";
+      setTimeout(function(){try{el.select()}catch(e){}},0);
+    });
+    el.addEventListener("blur",function(){if(el.value==="")el.value="0"});
+  });
   sheetBody.addEventListener("click",function(e){
     var d=e.target.dataset.d, q=e.target.dataset.q;
     if(d){var el=d[0]==="a"?A:B;var v=clamp(el);el.value=d[1]==="+"?Math.min(99,v+1):Math.max(0,v-1)}
@@ -733,10 +740,10 @@ render();
 .rp{font-size:20px;font-weight:800;min-width:40px;text-align:right}
 .sc{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px}
 .sc-n{font-size:13px;font-weight:700;color:var(--dim);margin-bottom:10px;text-align:center}
-.sc-r{display:flex;align-items:center;gap:10px}
-.sc-r input{flex:1;background:transparent;border:0;text-align:center;font-size:40px;font-weight:800;padding:0;-moz-appearance:textfield}
+.sc-r{display:flex;align-items:center;gap:10px;width:100%}
+.sc-r input{flex:1 1 auto;min-width:0;width:100%;background:transparent;border:0;text-align:center;font-size:clamp(30px,8vw,38px);font-weight:800;padding:0;-moz-appearance:textfield}
 .sc-r input::-webkit-outer-spin-button,.sc-r input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
-.stp{width:50px;height:50px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:24px;font-weight:700;flex:none}
+.stp{width:52px;height:52px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:24px;font-weight:700;flex:0 0 52px}
 .sc-v{text-align:center;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--dim);padding:7px 0}
 .qk{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px}
 .qk button{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 15px;font-weight:700}
