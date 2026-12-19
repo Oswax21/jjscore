@@ -368,7 +368,7 @@ function prow(p){
   return '<div class="prow"><button class="avb" data-ico="'+p.id+'">'+avatar(p,38)+'</button>'+
     '<div class="pi"><b>'+esc(p.name)+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
     '<button class="tog '+(p.out?"":"on")+'" data-out="'+p.id+'">'+(p.out?"Sit out":"Playing")+'</button>'+
-    '<button class="del" data-del="'+p.id+'" aria-label="Remove">&times;</button></div>';
+    '<button class="del" data-del="'+p.id+'">Remove</button></div>';
 }
 
 function vRank(){
@@ -676,7 +676,7 @@ render();
 .prow .pi .mut{font-size:12px}
 .tog{font-size:11px;font-weight:700;padding:7px 11px;border-radius:9px;background:var(--card2);color:var(--dim);border:1px solid var(--line)}
 .tog.on{background:rgba(212,245,20,.13);color:var(--acc);border-color:rgba(212,245,20,.3)}
-.del{width:32px;height:32px;border-radius:9px;color:var(--dim);font-size:20px;background:var(--card2)}
+.del{border-radius:9px;color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.03em;background:#d93a3a;padding:8px 14px;flex:none}
 .rrow{display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .rrow:last-child{border-bottom:0}
 .rk{width:22px;font-size:13px;font-weight:800;color:var(--dim);text-align:center}
