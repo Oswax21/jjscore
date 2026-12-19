@@ -343,7 +343,8 @@ function vCourt(){
 }
 
 function vPlayers(){
-  var h='<form id="addF" class="addr"><input id="addI" placeholder="Player name" autocomplete="off" enterkeyhint="done"><button type="submit">Add</button></form>';
+  var h='<form id="addF" class="addr"><input id="addI" placeholder="Player name" autocomplete="off" enterkeyhint="done" maxlength="24"><button type="submit">Add</button></form>'+
+    '<div class="amsg" id="amsg"></div>';
   if(!S.players.length)return h+'<div class="empty"><b>No players yet</b>Type a name and tap Add. Do this for everyone who showed up.</div>';
   var on=S.players.filter(function(p){return !p.out}), off=S.players.filter(function(p){return p.out});
   h+='<div class="lbl">In rotation &middot; '+on.length+'</div><div class="card" style="padding:4px 0">';
@@ -492,9 +493,12 @@ function render(){
   var f=document.getElementById("addF");
   if(f)f.onsubmit=function(e){
     e.preventDefault();
-    var i=document.getElementById("addI"), v=i.value.trim();
-    if(!v)return;
-    if(S.players.some(function(p){return p.name.toLowerCase()===v.toLowerCase()})){i.value="";return}
+    var i=document.getElementById("addI"), v=i.value.trim(), am=document.getElementById("amsg");
+    function say(t){if(am){am.textContent=t;am.className="amsg err"}}
+    if(!v){say("Type a name first.");return}
+    var dup=null;
+    S.players.forEach(function(p){if(p.name.toLowerCase()===v.toLowerCase())dup=p});
+    if(dup){say(dup.name+" is already in this session"+(dup.out?" (sitting out \u2014 switch them back to Playing)":"")+".");return}
     S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,partners:[],icon:randIcon(),photo:null});
     i.value="";save();render();
     setTimeout(function(){var n=document.getElementById("addI");if(n)n.focus()},0);
@@ -558,6 +562,8 @@ render();
 .addr{display:flex;gap:8px;margin-bottom:4px}
 .addr input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .addr button{background:var(--acc);color:#111;font-weight:700;border-radius:12px;padding:0 20px}
+.amsg{min-height:17px;font-size:12.5px;margin:-2px 2px 2px}
+.amsg.err{color:var(--warn)}
 .prow{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .prow:last-child{border-bottom:0}
 .prow .pi{flex:1;min-width:0;display:flex;flex-direction:column}
