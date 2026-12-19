@@ -391,8 +391,11 @@ function vCourt(){
   if(S.matches.length>S.courts)h+='<div class="mut" style="font-size:12px;margin-top:8px">'+S.matches.length+' games still live &mdash; extra courts close as those games finish.</div>';
   if(S.log.length){
     h+='<div class="lbl">Last games</div><div class="card" style="padding:4px 0">'+S.log.slice(0,6).map(function(g){
-      var aw=g.sa>g.sb;
-      return '<div class="qrow"><span class="'+(aw?"w":"l")+'">'+esc(g.a.join(" & "))+'</span><b>'+g.sa+'&ndash;'+g.sb+'</b><span class="'+(aw?"l":"w")+'">'+esc(g.b.join(" & "))+'</span></div>'
+      var aw=g.sa>g.sb, tie=g.sa===g.sb;
+      return '<div class="gline">'+
+        '<span class="gteam gl '+(tie?"":(aw?"win":"lose"))+'">'+esc(g.a.join(" & "))+'</span>'+
+        '<b class="gsc">'+g.sa+'&ndash;'+g.sb+'</b>'+
+        '<span class="gteam gr '+(tie?"":(aw?"lose":"win"))+'">'+esc(g.b.join(" & "))+'</span></div>'
     }).join("")+'</div>';
   }
   return h;
@@ -723,9 +726,14 @@ render();
 .qrow b{flex:1;font-weight:600}
 .qrow .mut{font-size:12px}
 .qrow .qn{width:20px;font-size:12px;font-weight:800;color:var(--dim)}
-.qrow .w{flex:1;color:var(--acc2);font-size:13px;font-weight:600}
-.qrow .l{flex:1;color:var(--dim);font-size:13px;text-align:right}
-.qrow .w+b{padding:0 8px}
+.gline{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.gline:last-child{border-bottom:0}
+.gteam{flex:1 1 0;min-width:0;font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gl{text-align:left}
+.gr{text-align:right}
+.gsc{flex:0 0 88px;text-align:center;font-size:16px;font-weight:800}
+.win{color:#5fa8ff}
+.lose{color:#ff8b84}
 .addr{display:flex;gap:8px;margin-bottom:4px}
 .addr input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .addr button{background:var(--acc);color:#111;font-weight:700;border-radius:12px;padding:0 20px}
