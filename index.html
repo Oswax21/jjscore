@@ -430,16 +430,39 @@ function qrSheet(){
 }
 function iconSheet(pid){
   var p=byId(pid); if(!p)return;
-  openSheet('<div class="sh-t">'+esc(p.name)+'</div><div class="sh-s">Pick an icon</div>'+
-    '<div class="icons" id="icg">'+ICONS.map(function(x){return '<button data-ic="'+x+'" class="'+(p.icon===x?"on":"")+'">'+x+'</button>'}).join("")+'</div>'+
-    (p.photo?'<button class="btn ghost" id="rmph">Use icon instead of photo</button>':'')+
-    '<button class="btn ghost" data-close="1" style="margin-top:8px">Close</button>');
+  openSheet('<div class="sh-t">'+esc(p.name)+'</div>'+
+    '<div style="display:flex;justify-content:center;margin:4px 0 16px">'+avatar(p,86)+'</div>'+
+    '<div class="lbl" style="margin-top:0">Pick an icon</div>'+
+    '<div class="icons" id="icg">'+ICONS.map(function(x){return '<button data-ic="'+x+'" class="'+(!p.photo&&p.icon===x?"on":"")+'">'+x+'</button>'}).join("")+'</div>'+
+    '<div class="lbl">Photo</div>'+
+    '<input type="file" id="pf" accept="image/*" capture="user" style="display:none">'+
+    '<button class="btn ghost" id="shotp">'+(p.photo?"Retake photo":"Take a photo")+'</button>'+
+    (p.photo?'<button class="btn ghost" id="rmph" style="margin-top:8px">Use icon instead</button>':'')+
+    '<div class="amsg" id="pmsg"></div>'+
+    '<button class="btn ghost" data-close="1">Done</button>');
   document.getElementById("icg").addEventListener("click",function(e){
     var b=e.target.closest("[data-ic]"); if(!b)return;
-    p.icon=b.dataset.ic; save(); closeSheet(); render();
+    p.icon=b.dataset.ic; p.photo=null; save(); render(); iconSheet(pid);
   });
+  var pf=document.getElementById("pf");
+  document.getElementById("shotp").onclick=function(){pf.click()};
+  pf.onchange=function(){
+    var file=pf.files&&pf.files[0]; if(!file)return;
+    var pm=document.getElementById("pmsg");
+    if(pm){pm.className="amsg";pm.textContent="Processing\u2026"}
+    var img=new Image(), u=URL.createObjectURL(file);
+    img.onload=function(){
+      var sq=Math.min(img.width,img.height), cv=document.createElement("canvas");
+      cv.width=cv.height=300;
+      cv.getContext("2d").drawImage(img,(img.width-sq)/2,(img.height-sq)/2,sq,sq,0,0,300,300);
+      p.photo=cv.toDataURL("image/jpeg",0.7);
+      URL.revokeObjectURL(u); save(); render(); iconSheet(pid);
+    };
+    img.onerror=function(){URL.revokeObjectURL(u);if(pm){pm.className="amsg err";pm.textContent="Couldn't read that photo."}};
+    img.src=u;
+  };
   var rm=document.getElementById("rmph");
-  if(rm)rm.onclick=function(){p.photo=null;save();closeSheet();render()};
+  if(rm)rm.onclick=function(){p.photo=null;save();render();iconSheet(pid)};
 }
 
 /* ---------- player screen ---------- */
@@ -501,6 +524,8 @@ function render(){
     if(dup){say(dup.name+" is already in this session"+(dup.out?" (sitting out \u2014 switch them back to Playing)":"")+".");return}
     S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,partners:[],icon:randIcon(),photo:null});
     i.value="";save();render();
+    var am2=document.getElementById("amsg");
+    if(am2){am2.className="amsg ok";am2.textContent="Added "+v+" \u2014 tap their avatar for icon or photo."}
     setTimeout(function(){var n=document.getElementById("addI");if(n)n.focus()},0);
   };
 }
@@ -564,6 +589,7 @@ render();
 .addr button{background:var(--acc);color:#111;font-weight:700;border-radius:12px;padding:0 20px}
 .amsg{min-height:17px;font-size:12.5px;margin:-2px 2px 2px}
 .amsg.err{color:var(--warn)}
+.amsg.ok{color:var(--acc2)}
 .prow{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .prow:last-child{border-bottom:0}
 .prow .pi{flex:1;min-width:0;display:flex;flex-direction:column}
