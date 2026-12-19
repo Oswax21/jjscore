@@ -117,9 +117,9 @@ nav button[aria-selected="true"]{color:var(--acc)}
 .cam{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;z-index:90;background:#000;display:none;flex-direction:column}
 .cam.on{display:flex}
 .cam video{flex:1;width:100%;object-fit:cover;min-height:0}
-.cam .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:clamp(14px,2.2vh,24px) clamp(18px,4vw,40px) calc(clamp(18px,3vh,32px) + env(safe-area-inset-bottom));background:#000;flex:none}
+.cam .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px clamp(18px,4vw,40px) calc(28px + env(safe-area-inset-bottom));background:#000;flex:none}
 .cam .bar button{font-weight:700;font-size:clamp(15px,1.8vw,19px);color:#fff}
-.shut{width:clamp(64px,9vh,88px);height:clamp(64px,9vh,88px);border-radius:50%;background:#fff;border:5px solid #555;flex:none}
+.shut{width:70px;height:70px;border-radius:50%;background:#fff;border:5px solid #555;flex:none}
 .cam .err{color:#fff;padding:30px 22px;text-align:center;font-size:15px;line-height:1.5}
 </style>
 <div class="cam" id="cam">
@@ -449,9 +449,13 @@ function camStop(){
   if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
   camV.srcObject=null; camEl.classList.remove("on");
 }
+function fitVH(el){
+  var h=(window.visualViewport&&window.visualViewport.height)||window.innerHeight;
+  if(h)el.style.height=Math.round(h)+"px";
+}
 function camOpen(cb,fallback){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(fallback)fallback();return}
-  camCb=cb; camEl.classList.add("on");
+  camCb=cb; camEl.classList.add("on"); fitVH(camEl);
   camStart(fallback);
 }
 function camStart(fallback){
@@ -547,9 +551,17 @@ function renderBig(){
 }
 document.getElementById("bigx").onclick=function(){big.classList.remove("on")};
 var rsz=null;
+function refit(){
+  if(camEl.classList.contains("on"))fitVH(camEl);
+  if(big.classList.contains("on")){fitVH(big);renderBig()}
+}
 window.addEventListener("resize",function(){
   if(rsz)clearTimeout(rsz);
-  rsz=setTimeout(function(){if(big.classList.contains("on"))renderBig()},180);
+  rsz=setTimeout(refit,150);
+});
+window.addEventListener("orientationchange",function(){setTimeout(refit,350)});
+if(window.visualViewport)window.visualViewport.addEventListener("resize",function(){
+  if(rsz)clearTimeout(rsz); rsz=setTimeout(refit,150);
 });
 
 /* ---------- render ---------- */
@@ -560,7 +572,7 @@ function render(){
   view.innerHTML = TAB==="court"?vCourt():TAB==="players"?vPlayers():vRank();
 
   if(big.classList.contains("on"))renderBig();
-  var sb=document.getElementById("showBig"); if(sb)sb.onclick=function(){renderBig();big.classList.add("on")};
+  var sb=document.getElementById("showBig"); if(sb)sb.onclick=function(){renderBig();big.classList.add("on");fitVH(big)};
   var sq=document.getElementById("showQR"); if(sq)sq.onclick=qrSheet;
   var gp=document.getElementById("goPlayers"); if(gp)gp.onclick=function(){TAB="players";render()};
   var cr=document.getElementById("crtRow2");
