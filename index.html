@@ -105,6 +105,10 @@ nav button[aria-selected="true"]{color:var(--acc)}
 .bigc{border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.4vh,28px) clamp(14px,2vw,26px);margin-bottom:14px;background:var(--card)}
 .bigct{font-size:clamp(12px,1.4vw,16px);font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--acc);text-align:center;margin-bottom:clamp(13px,1.8vh,20px)}
 .bigr{display:flex;gap:12px}
+.bigr.ta .avt{box-shadow:0 0 0 4px #3b82f6}
+.bigr.tb .avt{box-shadow:0 0 0 4px #ef4444}
+.bigr.ta .bigt{color:#8fc0ff}
+.bigr.tb .bigt{color:#ffa39e}
 .bigp{flex:1;min-width:0;text-align:center}
 .bigp .avt{margin:0 auto 9px}
 .bigt{font-size:clamp(17px,2.9vw,32px);font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -577,8 +581,8 @@ function iconSheet(pid){
 var big=document.getElementById("big"), bigin=document.getElementById("bigin");
 function bigAv(){var w=Math.min(window.innerWidth,window.innerHeight);return w>=700?92:(w>=430?64:52)}
 function nextAv(){var w=Math.min(window.innerWidth,window.innerHeight);return w>=700?54:38}
-function bigTeam(ids){
-  return '<div class="bigr">'+ids.map(function(i){
+function bigTeam(ids,cls){
+  return '<div class="bigr '+(cls||'')+'">'+ids.map(function(i){
     var p=byId(i);
     return '<div class="bigp">'+(p?avatar(p,bigAv()):'')+'<div class="bigt">'+esc(p?p.name:"?")+'</div></div>';
   }).join("")+'</div>';
@@ -589,7 +593,7 @@ function renderBig(){
     var m=matchOn(c);
     if(!m&&c>S.courts)continue;
     h+='<div class="bigc"><div class="bigct">Court '+c+'</div>';
-    h+=m?(bigTeam(m.a)+'<div class="bigv">VS</div>'+bigTeam(m.b))
+    h+=m?(bigTeam(m.a,"ta")+'<div class="bigv">VS</div>'+bigTeam(m.b,"tb"))
        :'<div class="bigf">Court free</div>';
     h+='</div>';
   }
