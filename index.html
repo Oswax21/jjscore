@@ -431,7 +431,7 @@ function vRank(){
     function pod(p,place){
       var med=place===1?"\uD83E\uDD47":(place===2?"\uD83E\uDD48":"\uD83E\uDD49");
       return '<div class="pod p'+place+'"><div class="pmed">'+med+'</div>'+
-        avatar(p,place===1?74:56)+
+        avatar(p,place===1?76:(place===2?58:48))+
         '<div class="pname">'+esc(p.name)+'</div>'+
         '<div class="ppts">'+p.pts+'</div>'+
         '<div class="pavg">'+p.g+' g &middot; '+avg(p)+' avg</div></div>';
@@ -762,22 +762,25 @@ render();
 .tog.on{background:rgba(212,245,20,.13);color:var(--acc);border-color:rgba(212,245,20,.3)}
 .del{border-radius:9px;color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.03em;background:#d93a3a;padding:8px 14px;flex:none}
 .podium{display:flex;align-items:flex-end;gap:9px;margin-bottom:14px}
-.pod{flex:1 1 0;min-width:0;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 6px 13px}
+.pod{flex:1 1 0;min-width:0;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;justify-content:flex-end}
 .pod .avt{margin:0 auto 9px}
-.pmed{font-size:19px;line-height:1;margin-bottom:7px}
+.pmed{line-height:1;margin-bottom:8px}
 .pname{font-size:13.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ppts{font-size:22px;font-weight:800;margin-top:5px;line-height:1.1}
+.ppts{font-size:21px;font-weight:800;margin-top:5px;line-height:1.1}
 .pavg{font-size:10.5px;color:var(--dim);margin-top:3px}
-.pod.p1{padding:20px 6px 17px;border-color:rgba(255,198,0,.55);background:linear-gradient(180deg,rgba(255,198,0,.14),rgba(255,198,0,.02))}
+.pod.p1{padding:20px 6px 20px;min-height:268px;border-color:rgba(255,198,0,.6);background:linear-gradient(180deg,rgba(255,198,0,.16),rgba(255,198,0,.02))}
+.pod.p1 .pmed{font-size:40px}
 .pod.p1 .avt{box-shadow:0 0 0 4px #ffc600}
-.pod.p1 .ppts{color:#ffc600;font-size:27px}
-.pod.p1 .pname{font-size:15px}
-.pod.p2{border-color:rgba(196,206,222,.45);background:linear-gradient(180deg,rgba(196,206,222,.09),transparent)}
-.pod.p2 .avt{box-shadow:0 0 0 4px #c4cede}
-.pod.p2 .ppts{color:#c4cede}
-.pod.p3{border-color:rgba(214,138,72,.5);background:linear-gradient(180deg,rgba(214,138,72,.1),transparent)}
-.pod.p3 .avt{box-shadow:0 0 0 4px #d68a48}
-.pod.p3 .ppts{color:#d68a48}
+.pod.p1 .ppts{color:#ffc600;font-size:28px}
+.pod.p1 .pname{font-size:15.5px}
+.pod.p2{padding:14px 6px 15px;min-height:226px;border-color:rgba(200,210,226,.5);background:linear-gradient(180deg,rgba(200,210,226,.12),transparent)}
+.pod.p2 .pmed{font-size:32px}
+.pod.p2 .avt{box-shadow:0 0 0 4px #c8d2e2}
+.pod.p2 .ppts{color:#c8d2e2}
+.pod.p3{padding:12px 6px 13px;min-height:192px;border-color:rgba(168,98,38,.65);background:linear-gradient(180deg,rgba(168,98,38,.16),transparent)}
+.pod.p3 .pmed{font-size:30px}
+.pod.p3 .avt{box-shadow:0 0 0 4px #a86226}
+.pod.p3 .ppts{color:#c07a37}
 .rrow{display:flex;align-items:center;gap:11px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .rrow:last-child{border-bottom:0}
 .rk{width:22px;font-size:13px;font-weight:800;color:var(--dim);text-align:center}
