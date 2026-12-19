@@ -165,16 +165,50 @@ function minQ(){
   S.players.forEach(function(p){if(p.out)return;var v=qOf(p);if(m===null||v<m)m=v});
   return m===null?0:m;
 }
-function pickFour(){
-  var pool=waiting();
-  if(pool.length<4)return null;
-  pool=pool.slice().sort(function(x,y){
-    var qx=qOf(x), qy=qOf(y);
-    if(qx!==qy)return qx-qy;
-    if(x.wait!==y.wait)return y.wait-x.wait;
+function poolOf(p){
+  if(p.last==="w")return 0;        // won last game
+  if(p.last==="l")return 2;        // lost last game
+  if((p.g||0)>0)return 1;          // sat out: placed by record, between the pools
+  return 3;                        // never played: bottom, meets the most-beaten
+}
+function byResult(list){
+  return list.slice().sort(function(x,y){
+    var bx=poolOf(x), by=poolOf(y);
+    if(bx!==by)return bx-by;
+    var lx=x.l||0, ly=y.l||0;
+    if(lx!==ly)return lx-ly;                 // fewest losses
+    var wx=x.w||0, wy=y.w||0;
+    if(wx!==wy)return wy-wx;                 // then most wins
+    if(y.pts!==x.pts)return y.pts-x.pts;     // then points
     return Math.random()-0.5;
   });
-  return pool.slice(0,4);
+}
+function mustWait(){
+  if(!S.matches.length)return false;         // nothing else running, nothing to wait for
+  var a=waiting();
+  if(a.length<4)return false;
+  var seen={}, fresh=false;
+  a.forEach(function(p){ if(!p.lastMatch)fresh=true; else seen[p.lastMatch]=1 });
+  if(fresh)return false;                     // someone off the bench: a real group is possible
+  return Object.keys(seen).length<=1;        // everyone free came out of the same game
+}
+function pickFour(){
+  var a=waiting();
+  if(a.length<4)return null;
+  if(mustWait())return null;
+  return a.slice().sort(function(x,y){
+    var qx=qOf(x), qy=qOf(y);
+    if(qx!==qy)return qx-qy;                 // 1. anyone owed a game plays first
+    var bx=poolOf(x), by=poolOf(y);
+    if(bx!==by)return bx-by;                 // 2. then winners with winners
+    var lx=x.l||0, ly=y.l||0;
+    if(lx!==ly)return lx-ly;                 // 3. fewest losses
+    var wx=x.w||0, wy=y.w||0;
+    if(wx!==wy)return wy-wx;                 // 4. most wins
+    if(y.pts!==x.pts)return y.pts-x.pts;     // 5. points
+    if(x.wait!==y.wait)return y.wait-x.wait;
+    return Math.random()-0.5;
+  }).slice(0,4);
 }
 function partnerCount(p,id){var n=0;for(var i=0;i<p.partners.length;i++)if(p.partners[i]===id)n++;return n}
 function pairUp(f){
@@ -186,6 +220,15 @@ function pairUp(f){
     if(sc<bs){bs=sc;best=[A,B]}
   }
   return best;
+}
+function pairOrdered(f){
+  var opts=[[[0,3],[1,2]],[[0,2],[1,3]],[[0,1],[2,3]]];
+  for(var i=0;i<opts.length;i++){
+    var o=opts[i];
+    var A=[f[o[0][0]],f[o[0][1]]], B=[f[o[1][0]],f[o[1][1]]];
+    if(partnerCount(A[0],A[1].id)===0&&partnerCount(B[0],B[1].id)===0)return [A,B];
+  }
+  return [[f[0],f[3]],[f[1],f[2]]];
 }
 function freeCourt(){
   var used={};S.matches.forEach(function(m){used[m.court]=1});
@@ -209,7 +252,7 @@ function startCourt(c){
   ensureNext();
   var four=nextPlayers();
   if(four.length!==4)return false;
-  var pr=pairUp(four);
+  var pr=pairOrdered(four);
   S.matches.push({id:uid(),court:c,a:[pr[0][0].id,pr[0][1].id],b:[pr[1][0].id,pr[1][1].id]});
   S.matches.sort(function(x,y){return x.court-y.court});
   S.next=null; ensureNext();
@@ -222,8 +265,15 @@ function finishMatch(mid,sa,sb){
   if(!m)return;
   var A=m.a.map(byId), B=m.b.map(byId);
   if(A.indexOf(null)>-1||B.indexOf(null)>-1){S.matches=S.matches.filter(function(x){return x.id!==mid});save();render();return}
-  A.forEach(function(p){p.pts+=sa;p.g++;p.q=qOf(p)+1;p.wait=0});
-  B.forEach(function(p){p.pts+=sb;p.g++;p.q=qOf(p)+1;p.wait=0});
+  var aw=sa>sb, tie=sa===sb;
+  A.forEach(function(p){
+    p.pts+=sa;p.g++;p.q=qOf(p)+1;p.wait=0;p.lastMatch=m.id;
+    if(!tie){p.last=aw?"w":"l"; if(aw)p.w=(p.w||0)+1; else p.l=(p.l||0)+1}
+  });
+  B.forEach(function(p){
+    p.pts+=sb;p.g++;p.q=qOf(p)+1;p.wait=0;p.lastMatch=m.id;
+    if(!tie){p.last=aw?"l":"w"; if(aw)p.l=(p.l||0)+1; else p.w=(p.w||0)+1}
+  });
   A[0].partners.push(A[1].id);A[1].partners.push(A[0].id);
   B[0].partners.push(B[1].id);B[1].partners.push(B[0].id);
   S.log.unshift({a:A.map(function(p){return p.name}),b:B.map(function(p){return p.name}),sa:sa,sb:sb,c:m.court});
@@ -372,10 +422,10 @@ function vCourt(){
   h+='<button class="btn ghost" id="showQR" style="margin-bottom:10px">Scan to join</button>'+
      '<button class="btn cmpb" id="showBig" style="margin-bottom:14px">Player screen</button>';
   h+='<div class="nxt'+(nx.length===4?'':' thin')+'"><div class="mh"><span class="ct">Up next</span>'+
-     (nx.length===4?'<button class="resh" id="reshuf">Shuffle</button>':'<span class="mut">waiting for players</span>')+'</div>'+
+     (nx.length===4?'<button class="resh" id="reshuf">Shuffle</button>':'<span class="mut">'+(mustWait()?"waiting for other court":"waiting for players")+'</span>')+'</div>'+
      (nx.length===4
        ? '<div class="nxg">'+nx.map(function(p){return '<div class="nxp">'+avatar(p,40)+'<span>'+esc(p.name)+'</span></div>'}).join("")+'</div>'
-       : '<div class="mut" style="font-size:13px">Four players on the bench and the next game appears here.</div>')+
+       : '<div class="mut" style="font-size:13px">'+(mustWait()?"The only free players just played each other. Waiting for the other court so winners can meet winners.":"Four players on the bench and the next game appears here.")+'</div>')+
      '</div>';
   for(var c=1;c<=top;c++){
     var m=matchOn(c);
@@ -389,14 +439,16 @@ function vCourt(){
     } else if(c<=S.courts){
       h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">free</span></div>'+
         '<button class="btn" data-start="'+c+'" '+(nx.length===4?"":"disabled")+'>'+
-        (nx.length===4?"Put Up next on court "+c:"Need "+(4-(nx.length+w.length))+" more player(s)")+'</button></div>';
+        (nx.length===4?("Put Up next on court "+c)
+          :(mustWait()?"Waiting for other court to finish"
+            :("Need "+Math.max(1,4-(nx.length+w.length))+" more player(s)")))+'</button></div>';
     }
   }
   h+='<div class="lbl">Bench &middot; '+w.length+'</div>';
   if(!w.length){h+='<div class="card mut" style="text-align:center">Nobody waiting.</div>'}
   else{
     h+='<div class="card" style="padding:4px 0">'+w.map(function(p,i){
-      return '<div class="qrow"><span class="qn">'+(i+1)+'</span><b>'+esc(p.name)+'</b><span class="mut">'+p.g+' games'+(p.wait?' &middot; sat out '+p.wait:'')+'</span></div>'
+      return '<div class="qrow"><span class="qn">'+(i+1)+'</span>'+avatar(p,30)+'<b>'+esc(p.name)+'</b><span class="mut">'+((p.w||0)+'W-'+(p.l||0)+'L')+(p.last?(p.last==="w"?' &middot; <span class="win">won last</span>':' &middot; <span class="lose">lost last</span>'):'')+'</span></div>'
     }).join("")+'</div>';
   }
   h+='<div class="lbl">Courts in use</div>'+'<div class="stepr" id="crtRow2">'+'<button class="stpb" data-ct="'+Math.max(1,S.courts-1)+'"'+(S.courts<=1?" disabled":"")+'>&minus;</button>'+'<span class="stpn">'+S.courts+'</span>'+'<button class="stpb" data-ct="'+Math.min(8,S.courts+1)+'"'+(S.courts>=8?" disabled":"")+'>+</button>'+'</div>';
@@ -480,7 +532,7 @@ function pollOnce(){
       if(gone.indexOf(r.id)>-1)return;
       var nm=String(r.name||"").slice(0,24); if(!nm)return;
       if(S.players.some(function(p){return p.name.toLowerCase()===nm.toLowerCase()}))return;
-      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,q:minQ(),partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
+      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,q:minQ(),w:0,l:0,last:null,lastMatch:null,partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
       add++;
     });
     if(add){save();render()}
@@ -681,7 +733,7 @@ function render(){
     var dup=null;
     S.players.forEach(function(p){if(p.name.toLowerCase()===v.toLowerCase())dup=p});
     if(dup){say(dup.name+" is already in this session"+(dup.out?" (sitting out \u2014 switch them back to Playing)":"")+".");return}
-    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,q:minQ(),partners:[],icon:randIcon(),photo:null});
+    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,q:minQ(),w:0,l:0,last:null,lastMatch:null,partners:[],icon:randIcon(),photo:null});
     i.value="";save();render();
     var am2=document.getElementById("amsg");
     if(am2){am2.className="amsg ok";am2.textContent="Added "+v+" \u2014 tap their avatar for icon or photo."}
