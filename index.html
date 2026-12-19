@@ -110,8 +110,8 @@ nav button[aria-selected="true"]{color:var(--acc)}
 .bigr.ta .bigt{color:#8fc0ff}
 .bigr.tb .bigt{color:#ffa39e}
 .bigp{flex:1;min-width:0;text-align:center}
-.bigp .avt{margin:0 auto 9px}
-.bigt{font-size:clamp(17px,2.9vw,32px);font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bigp .avt{margin:0 auto 12px}
+.bigt{font-size:clamp(18px,3.4vw,38px);font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bigv{text-align:center;font-size:clamp(11px,1.3vw,15px);font-weight:800;letter-spacing:.22em;color:var(--dim);padding:clamp(10px,1.6vh,18px) 0}
 .bigf{text-align:center;font-size:clamp(18px,2.4vw,26px);font-weight:700;color:var(--dim);padding:6px 0}
 .bignq{display:flex;flex-direction:column;gap:clamp(9px,1.4vh,16px)}
@@ -607,8 +607,8 @@ function iconSheet(pid){
 
 /* ---------- player screen ---------- */
 var big=document.getElementById("big"), bigin=document.getElementById("bigin");
-function bigAv(){var w=Math.min(window.innerWidth,window.innerHeight);return w>=700?92:(w>=430?64:52)}
-function nextAv(){var w=Math.min(window.innerWidth,window.innerHeight);return w>=700?54:38}
+function bigAv(){var w=Math.min(window.innerWidth,window.innerHeight);return w>=700?144:(w>=430?96:72)}
+function nextAv(){var w=Math.min(window.innerWidth,window.innerHeight);return w>=700?62:44}
 function bigTeam(ids,cls){
   return '<div class="bigr '+(cls||'')+'">'+ids.map(function(i){
     var p=byId(i);
