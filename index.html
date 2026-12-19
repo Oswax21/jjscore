@@ -140,7 +140,7 @@ function avatar(p,sz){
 
 function uid(){return Math.random().toString(36).slice(2,9)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null,dropped:[]}}
+function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null,dropped:[],next:null}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{var r=localStorage.getItem(LS);if(!r)return null;var o=JSON.parse(r);if(!o||!Array.isArray(o.players))return null;return o}catch(e){return null}}
 S=load()||fresh();
@@ -184,11 +184,27 @@ function freeCourt(){
   for(var c=1;c<=S.courts;c++)if(!used[c])return c;
   return S.matches.length+1;
 }
+function nextValid(){
+  if(!S.next||S.next.length!==4)return false;
+  var b=busySet(), ok=true;
+  S.next.forEach(function(id){var p=byId(id); if(!p||p.out||b[id])ok=false});
+  return ok;
+}
+function ensureNext(){
+  if(nextValid())return false;
+  var f=pickFour();
+  S.next=f?f.map(function(p){return p.id}):null;
+  return true;
+}
+function nextPlayers(){return (S.next||[]).map(byId).filter(function(p){return !!p})}
 function startCourt(c){
-  var f=pickFour(); if(!f)return false;
-  var pr=pairUp(f);
+  ensureNext();
+  var four=nextPlayers();
+  if(four.length!==4)return false;
+  var pr=pairUp(four);
   S.matches.push({id:uid(),court:c,a:[pr[0][0].id,pr[0][1].id],b:[pr[1][0].id,pr[1][1].id]});
   S.matches.sort(function(x,y){return x.court-y.court});
+  S.next=null; ensureNext();
   return true;
 }
 function matchOn(c){for(var i=0;i<S.matches.length;i++)if(S.matches[i].court===c)return S.matches[i];return null}
@@ -322,9 +338,18 @@ function vCourt(){
       '<button class="btn ghost" id="goPlayers">Add players</button></div>'+
       '<button class="btn" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button>';
   }
-  var w=waiting(), top=maxCourt(), h="";
+  ensureNext();
+  var top=maxCourt(), h="", nx=nextPlayers();
+  var inNx={}; nx.forEach(function(p){inNx[p.id]=1});
+  var w=waiting().filter(function(p){return !inNx[p.id]});
   h+='<div class="duo"><button class="btn ghost" id="showQR">Scan to join</button>'+
      '<button class="btn ghost" id="showBig">Player screen</button></div>';
+  h+='<div class="nxt'+(nx.length===4?'':' thin')+'"><div class="mh"><span class="ct">Up next</span>'+
+     (nx.length===4?'<button class="resh" id="reshuf">Shuffle</button>':'<span class="mut">waiting for players</span>')+'</div>'+
+     (nx.length===4
+       ? '<div class="nxg">'+nx.map(function(p){return '<div class="nxp">'+avatar(p,40)+'<span>'+esc(p.name)+'</span></div>'}).join("")+'</div>'
+       : '<div class="mut" style="font-size:13px">Four players on the bench and the next game appears here.</div>')+
+     '</div>';
   for(var c=1;c<=top;c++){
     var m=matchOn(c);
     if(m){
@@ -336,8 +361,8 @@ function vCourt(){
       h+='<button class="btn" data-fin="'+m.id+'" style="margin-top:14px">Game finished &mdash; enter score</button></div>';
     } else if(c<=S.courts){
       h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">free</span></div>'+
-        '<button class="btn" data-start="'+c+'" '+(w.length<4?"disabled":"")+'>'+
-        (w.length<4?"Need "+(4-w.length)+" more on the bench":"Start game on court "+c)+'</button></div>';
+        '<button class="btn" data-start="'+c+'" '+(nx.length===4?"":"disabled")+'>'+
+        (nx.length===4?"Put Up next on court "+c:"Need "+(4-(nx.length+w.length))+" more player(s)")+'</button></div>';
     }
   }
   h+='<div class="lbl">Bench &middot; '+w.length+'</div>';
@@ -557,11 +582,14 @@ function renderBig(){
        :'<div class="bigf">Court free</div>';
     h+='</div>';
   }
-  var w=waiting();
-  h+='<div class="bigh" style="margin-top:24px">Next up</div><div class="bigc">'+
-     (w.length?('<div class="bignq">'+w.map(function(p,i){
-       return '<div class="bignr"><span class="bignn">'+(i+1)+'</span>'+avatar(p,nextAv())+'<b>'+esc(p.name)+'</b></div>'
-     }).join("")+'</div>'):'<div class="bigf">Nobody waiting</div>')+'</div>';
+  var nx=nextPlayers(), inNx={}; nx.forEach(function(p){inNx[p.id]=1});
+  var w=waiting().filter(function(p){return !inNx[p.id]});
+  h+='<div class="bigh" style="margin-top:24px">Up next</div><div class="bigc">'+
+     (nx.length===4
+       ? '<div class="bigr">'+nx.map(function(p){return '<div class="bigp">'+avatar(p,bigAv())+'<div class="bigt">'+esc(p.name)+'</div></div>'}).join("")+'</div>'
+       : '<div class="bigf">Waiting for players</div>')+'</div>';
+  if(w.length)h+='<div class="bigh" style="margin-top:22px">Then waiting</div><div class="bigc"><div class="bignq">'+
+     w.map(function(p,i){return '<div class="bignr"><span class="bignn">'+(i+1)+'</span>'+avatar(p,nextAv())+'<b>'+esc(p.name)+'</b></div>'}).join("")+'</div></div>';
   bigin.innerHTML=h;
 }
 document.getElementById("bigx").onclick=function(){big.classList.remove("on")};
@@ -588,6 +616,8 @@ function render(){
   if(big.classList.contains("on"))renderBig();
   var sb=document.getElementById("showBig"); if(sb)sb.onclick=function(){renderBig();big.classList.add("on");fitVH(big)};
   var sq=document.getElementById("showQR"); if(sq)sq.onclick=qrSheet;
+  var rs=document.getElementById("reshuf");
+  if(rs)rs.onclick=function(){S.next=null;ensureNext();save();render()};
   var gp=document.getElementById("goPlayers"); if(gp)gp.onclick=function(){TAB="players";render()};
   var cr=document.getElementById("crtRow2");
   if(cr)cr.addEventListener("click",function(e){
@@ -655,6 +685,12 @@ render();
 </script>
 
 <style>
+.nxt{background:linear-gradient(180deg,rgba(212,245,20,.07),rgba(212,245,20,.02));border:1px solid rgba(212,245,20,.28);border-radius:16px;padding:14px;margin-bottom:12px}
+.nxt.thin{background:var(--card);border-color:var(--line)}
+.nxg{display:flex;gap:8px}
+.nxp{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center}
+.nxp span{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.resh{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);background:rgba(212,245,20,.12);border:1px solid rgba(212,245,20,.3);border-radius:8px;padding:6px 11px}
 .match{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
 .mh{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:12px}
 .mh .ct{font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
