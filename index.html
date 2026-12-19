@@ -113,6 +113,20 @@ nav button[aria-selected="true"]{color:var(--acc)}
 </style>
 <div class="big" id="big"><div class="bigw" id="bigin"></div><button class="bigx" id="bigx">Back to controls</button></div>
 
+<style>
+.cam{position:fixed;inset:0;z-index:90;background:#000;display:none;flex-direction:column}
+.cam.on{display:flex}
+.cam video{flex:1;width:100%;object-fit:cover;min-height:0}
+.cam .bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px calc(22px + env(safe-area-inset-bottom));background:#000}
+.cam .bar button{font-weight:700;font-size:15px;color:#fff}
+.shut{width:72px;height:72px;border-radius:50%;background:#fff;border:5px solid #555;flex:none}
+.cam .err{color:#fff;padding:30px 22px;text-align:center;font-size:15px;line-height:1.5}
+</style>
+<div class="cam" id="cam">
+  <video id="camv" autoplay playsinline muted></video>
+  <div class="bar"><button id="camx">Cancel</button><button class="shut" id="camgo" aria-label="Take photo"></button><button id="camflip">Flip</button></div>
+</div>
+
 <script>
 (function(){
 "use strict";
@@ -428,6 +442,43 @@ function qrSheet(){
     try{navigator.clipboard.writeText(url).then(function(){b.textContent="Copied"},function(){b.textContent="Copy failed"})}catch(e){b.textContent="Copy failed"}
   };
 }
+/* ---------- in-app camera ---------- */
+var camEl=document.getElementById("cam"), camV=document.getElementById("camv");
+var camStream=null, camFace="user", camCb=null;
+function camStop(){
+  if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
+  camV.srcObject=null; camEl.classList.remove("on");
+}
+function camOpen(cb,fallback){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){if(fallback)fallback();return}
+  camCb=cb; camEl.classList.add("on");
+  camStart(fallback);
+}
+function camStart(fallback){
+  if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null}
+  navigator.mediaDevices.getUserMedia({video:{facingMode:camFace,width:{ideal:1280},height:{ideal:1280}},audio:false})
+  .then(function(st){
+    camStream=st; camV.srcObject=st;
+    camV.style.transform=(camFace==="user"?"scaleX(-1)":"none");
+    var pl=camV.play(); if(pl&&pl.catch)pl.catch(function(){});
+  })
+  .catch(function(){
+    camStop();
+    if(fallback)fallback();
+  });
+}
+document.getElementById("camx").onclick=function(){camCb=null;camStop()};
+document.getElementById("camflip").onclick=function(){camFace=(camFace==="user"?"environment":"user");camStart(null)};
+document.getElementById("camgo").onclick=function(){
+  if(!camStream||!camV.videoWidth)return;
+  var w=camV.videoWidth,h=camV.videoHeight,sq=Math.min(w,h);
+  var cv=document.createElement("canvas"); cv.width=cv.height=300;
+  cv.getContext("2d").drawImage(camV,(w-sq)/2,(h-sq)/2,sq,sq,0,0,300,300);
+  var data=cv.toDataURL("image/jpeg",0.7), cb=camCb;
+  camCb=null; camStop();
+  if(cb)cb(data);
+};
+
 function iconSheet(pid){
   var p=byId(pid); if(!p)return;
   openSheet('<div class="sh-t">'+esc(p.name)+'</div>'+
@@ -445,7 +496,9 @@ function iconSheet(pid){
     p.icon=b.dataset.ic; p.photo=null; save(); render(); iconSheet(pid);
   });
   var pf=document.getElementById("pf");
-  document.getElementById("shotp").onclick=function(){pf.click()};
+  document.getElementById("shotp").onclick=function(){
+    camOpen(function(data){p.photo=data;save();render();iconSheet(pid)},function(){pf.click()});
+  };
   pf.onchange=function(){
     var file=pf.files&&pf.files[0]; if(!file)return;
     var pm=document.getElementById("pmsg");
