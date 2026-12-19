@@ -247,8 +247,13 @@ function avg(p){return p.g?(p.pts/p.g).toFixed(1):"—"}
 
 /* ---------- sheet ---------- */
 var sheet=document.getElementById("sheet"), sheetBody=document.getElementById("sheetBody");
-function openSheet(html){sheetBody.innerHTML=html;sheet.classList.add("on")}
-function closeSheet(){if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null;camCb=null}sheet.classList.remove("on");sheetBody.innerHTML=""}
+var sheetHandler=null;
+function setSheetHandler(fn){
+  if(sheetHandler){sheetBody.removeEventListener("click",sheetHandler);sheetHandler=null}
+  if(fn){sheetHandler=fn;sheetBody.addEventListener("click",fn)}
+}
+function openSheet(html){setSheetHandler(null);sheetBody.innerHTML=html;sheet.classList.add("on")}
+function closeSheet(){if(camStream){camStream.getTracks().forEach(function(t){t.stop()});camStream=null;camCb=null}setSheetHandler(null);sheet.classList.remove("on");sheetBody.innerHTML=""}
 sheet.addEventListener("click",function(e){if(e.target.dataset.close)closeSheet()});
 
 function scoreSheet(mid){
@@ -276,7 +281,7 @@ function scoreSheet(mid){
     });
     el.addEventListener("blur",function(){if(el.value==="")el.value="0"});
   });
-  sheetBody.addEventListener("click",function(e){
+  setSheetHandler(function(e){
     var d=e.target.dataset.d, q=e.target.dataset.q;
     if(d){var el=d[0]==="a"?A:B;var v=clamp(el);el.value=d[1]==="+"?Math.min(99,v+1):Math.max(0,v-1)}
     if(q){A.value=q;B.focus()}
@@ -301,13 +306,20 @@ function swapSheet(mid,pid){
     (rows||'<div class="empty">Everyone is on a court.</div>')+
     '<button class="btn ghost" data-close="1" style="margin-top:12px">Cancel</button>'
   );
-  sheetBody.addEventListener("click",function(e){
+  setSheetHandler(function(e){
     var t=e.target.closest?e.target.closest("[data-sw]"):null;
     if(!t)return;
     var nid=t.dataset.sw, m=null;
     S.matches.forEach(function(x){if(x.id===mid)m=x});
     if(!m)return;
-    ["a","b"].forEach(function(k){var i=m[k].indexOf(pid);if(i>-1)m[k][i]=nid});
+    if(m.a.indexOf(nid)>-1||m.b.indexOf(nid)>-1){closeSheet();return}
+    var done=false;
+    ["a","b"].forEach(function(k){
+      if(done)return;
+      var i=m[k].indexOf(pid);
+      if(i>-1){m[k][i]=nid;done=true}
+    });
+    if(!done){closeSheet();return}
     closeSheet();save();render();
   });
 }
