@@ -15,7 +15,7 @@
 
 <meta name="claude:search" content="A pickleball open-play manager for one phone at the court. The organizer types in who showed up, and the app runs a fair-rotation doubles queue across one or more courts, pairing whoever has waited longest and shuffling partners. After each game the organizer enters the final score, and every point scored is banked to each player on that team, win or lose. A live ranking sorts players by total points with average points per game beside it. Also known as a court queue app, paddle stack manager, or open play rotation tracker.">
 <style>
-:root{--bg:#0e1117;--card:#171c26;--card2:#1f2632;--line:#2b3340;--tx:#e8edf5;--dim:#8793a5;--acc:#d4f514;--acc2:#7ee787;--warn:#ff7b72}
+:root{--bg:#0e1117;--card:#171c26;--card2:#1f2632;--line:#2b3340;--tx:#e8edf5;--dim:#8793a5;--acc:#d4f514;--acc2:#7ee787;--warn:#ff7b72;--cmp:#5a14f5}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;overflow-x:hidden;max-width:100%;background:var(--bg);color:var(--tx);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
 body{padding-bottom:128px}
@@ -59,6 +59,9 @@ main{padding-top:16px}
 .btn{display:block;width:100%;padding:15px;border-radius:12px;background:var(--acc);color:#111;font-weight:700;text-align:center}
 .btn:disabled{opacity:.35}
 .btn.ghost{background:var(--card2);color:var(--tx);border:1px solid var(--line)}
+.startwrap{text-align:center;margin-top:38px}
+.startb{display:inline-block;width:auto;padding:13px 34px;font-size:15px;background:var(--cmp);color:#fff;box-shadow:0 6px 18px rgba(90,20,245,.3)}
+.startb:disabled{box-shadow:none}
 .btn.danger{background:transparent;color:var(--warn);border:1px solid #4a2b2b}
 .empty{text-align:center;padding:40px 16px;color:var(--dim)}
 .empty b{display:block;color:var(--tx);font-size:17px;margin-bottom:6px}
@@ -343,7 +346,7 @@ function vCourt(){
       '<div class="mut" style="font-size:13px;margin-bottom:8px">Courts in use</div>'+
       '<div class="crt" id="crtRow2" style="margin-bottom:14px">'+[1,2,3,4,5,6].map(function(k){return '<button data-ct="'+k+'" class="'+(S.courts===k?"on":"")+'">'+k+'</button>'}).join("")+'</div>'+
       '<button class="btn ghost" id="goPlayers">Add players</button></div>'+
-      '<button class="btn" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button>';
+      '<div class="startwrap"><button class="btn startb" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button></div>';
   }
   ensureNext();
   var top=maxCourt(), h="", nx=nextPlayers();
