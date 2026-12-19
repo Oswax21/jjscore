@@ -167,9 +167,11 @@ function minQ(){
 }
 function poolOf(p){
   if(p.last==="w")return 0;        // won last game
+  if((p.g||0)===0)return 2;        // never played: joins the loser group, and with
+                                   // 0 losses lands near its top - against players
+                                   // who lost but have wins, not the most-beaten
   if(p.last==="l")return 2;        // lost last game
-  if((p.g||0)>0)return 1;          // sat out: placed by record, between the pools
-  return 3;                        // never played: bottom, meets the most-beaten
+  return 1;                        // sat out: placed by record, between the pools
 }
 function byResult(list){
   return list.slice().sort(function(x,y){
