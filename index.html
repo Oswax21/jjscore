@@ -131,7 +131,7 @@ function avatar(p,sz){
 
 function uid(){return Math.random().toString(36).slice(2,9)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null}}
+function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null,dropped:[]}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{var r=localStorage.getItem(LS);if(!r)return null;var o=JSON.parse(r);if(!o||!Array.isArray(o.players))return null;return o}catch(e){return null}}
 S=load()||fresh();
@@ -389,8 +389,10 @@ function pollOnce(){
     if(!rows||!rows.length)return;
     var have={},add=0;
     S.players.forEach(function(p){if(p.rid)have[p.rid]=1});
+    var gone=S.dropped||[];
     rows.forEach(function(r){
       if(have[r.id])return;
+      if(gone.indexOf(r.id)>-1)return;
       var nm=String(r.name||"").slice(0,24); if(!nm)return;
       if(S.players.some(function(p){return p.name.toLowerCase()===nm.toLowerCase()}))return;
       S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
@@ -398,6 +400,10 @@ function pollOnce(){
     });
     if(add){save();render()}
   }).catch(function(){});
+}
+function dropRemote(rid){
+  try{fetch(SUPA+"/rest/v1/players?id=eq."+encodeURIComponent(rid),
+    {method:"DELETE",headers:{"apikey":KEY,"Authorization":"Bearer "+KEY}})}catch(e){}
 }
 function wipeRemote(){
   if(!S.code)return;
@@ -514,6 +520,11 @@ view.addEventListener("click",function(e){
     openSheet('<div class="sh-t">Remove '+esc(d.name)+'?</div><div class="sh-s">Their points and games are deleted too.</div>'+
       '<button class="btn danger" id="yesDel">Remove</button><button class="btn ghost" data-close="1" style="margin-top:8px">Cancel</button>');
     document.getElementById("yesDel").onclick=function(){
+      if(d.rid){
+        if(!S.dropped)S.dropped=[];
+        if(S.dropped.indexOf(d.rid)<0)S.dropped.push(d.rid);
+        dropRemote(d.rid);
+      }
       S.players=S.players.filter(function(x){return x.id!==d.id});
       save();closeSheet();render();
     };
