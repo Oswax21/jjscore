@@ -151,11 +151,18 @@ function waiting(){var b=busySet();return S.players.filter(function(p){return !p
 function activeCount(){return S.players.filter(function(p){return !p.out}).length}
 
 /* ---------- rotation ---------- */
+function qOf(p){return p.q==null?p.g:p.q}
+function minQ(){
+  var m=null;
+  S.players.forEach(function(p){if(p.out)return;var v=qOf(p);if(m===null||v<m)m=v});
+  return m===null?0:m;
+}
 function pickFour(){
   var pool=waiting();
   if(pool.length<4)return null;
   pool=pool.slice().sort(function(x,y){
-    if(x.g!==y.g)return x.g-y.g;
+    var qx=qOf(x), qy=qOf(y);
+    if(qx!==qy)return qx-qy;
     if(x.wait!==y.wait)return y.wait-x.wait;
     return Math.random()-0.5;
   });
@@ -191,8 +198,8 @@ function finishMatch(mid,sa,sb){
   if(!m)return;
   var A=m.a.map(byId), B=m.b.map(byId);
   if(A.indexOf(null)>-1||B.indexOf(null)>-1){S.matches=S.matches.filter(function(x){return x.id!==mid});save();render();return}
-  A.forEach(function(p){p.pts+=sa;p.g++;p.wait=0});
-  B.forEach(function(p){p.pts+=sb;p.g++;p.wait=0});
+  A.forEach(function(p){p.pts+=sa;p.g++;p.q=qOf(p)+1;p.wait=0});
+  B.forEach(function(p){p.pts+=sb;p.g++;p.q=qOf(p)+1;p.wait=0});
   A[0].partners.push(A[1].id);A[1].partners.push(A[0].id);
   B[0].partners.push(B[1].id);B[1].partners.push(B[0].id);
   S.log.unshift({a:A.map(function(p){return p.name}),b:B.map(function(p){return p.name}),sa:sa,sb:sb,c:m.court});
@@ -405,7 +412,7 @@ function pollOnce(){
       if(gone.indexOf(r.id)>-1)return;
       var nm=String(r.name||"").slice(0,24); if(!nm)return;
       if(S.players.some(function(p){return p.name.toLowerCase()===nm.toLowerCase()}))return;
-      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
+      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,q:minQ(),partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
       add++;
     });
     if(add){save();render()}
@@ -601,7 +608,7 @@ function render(){
     var dup=null;
     S.players.forEach(function(p){if(p.name.toLowerCase()===v.toLowerCase())dup=p});
     if(dup){say(dup.name+" is already in this session"+(dup.out?" (sitting out \u2014 switch them back to Playing)":"")+".");return}
-    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,partners:[],icon:randIcon(),photo:null});
+    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,q:minQ(),partners:[],icon:randIcon(),photo:null});
     i.value="";save();render();
     var am2=document.getElementById("amsg");
     if(am2){am2.className="amsg ok";am2.textContent="Added "+v+" \u2014 tap their avatar for icon or photo."}
