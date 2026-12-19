@@ -344,7 +344,7 @@ function vCourt(){
       '<button class="btn" id="showQR" style="margin-bottom:12px">Scan to join</button>'+
       '<div class="card"><div style="display:flex;justify-content:space-between;margin-bottom:12px"><span class="mut">Players added</span><b>'+n+'</b></div>'+
       '<div class="mut" style="font-size:13px;margin-bottom:8px">Courts in use</div>'+
-      '<div class="crt" id="crtRow2" style="margin-bottom:14px">'+[1,2,3,4,5,6].map(function(k){return '<button data-ct="'+k+'" class="'+(S.courts===k?"on":"")+'">'+k+'</button>'}).join("")+'</div>'+
+      '<div style="margin-bottom:14px">'+'<div class="stepr" id="crtRow2">'+'<button class="stpb" data-ct="'+Math.max(1,S.courts-1)+'"'+(S.courts<=1?" disabled":"")+'>&minus;</button>'+'<span class="stpn">'+S.courts+'</span>'+'<button class="stpb" data-ct="'+Math.min(8,S.courts+1)+'"'+(S.courts>=8?" disabled":"")+'>+</button>'+'</div>'+'</div>'+
       '<button class="btn ghost" id="goPlayers">Add players</button></div>'+
       '<div class="startwrap"><button class="btn startb" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button></div>';
   }
@@ -382,7 +382,7 @@ function vCourt(){
       return '<div class="qrow"><span class="qn">'+(i+1)+'</span><b>'+esc(p.name)+'</b><span class="mut">'+p.g+' games'+(p.wait?' &middot; sat out '+p.wait:'')+'</span></div>'
     }).join("")+'</div>';
   }
-  h+='<div class="lbl">Courts in use &middot; '+S.courts+'</div><div class="crt" id="crtRow2">'+[1,2,3,4,5,6].map(function(k){return '<button data-ct="'+k+'" class="'+(S.courts===k?"on":"")+'">'+k+'</button>'}).join("")+'</div>';
+  h+='<div class="lbl">Courts in use</div>'+'<div class="stepr" id="crtRow2">'+'<button class="stpb" data-ct="'+Math.max(1,S.courts-1)+'"'+(S.courts<=1?" disabled":"")+'>&minus;</button>'+'<span class="stpn">'+S.courts+'</span>'+'<button class="stpb" data-ct="'+Math.min(8,S.courts+1)+'"'+(S.courts>=8?" disabled":"")+'>+</button>'+'</div>';
   if(S.matches.length>S.courts)h+='<div class="mut" style="font-size:12px;margin-top:8px">'+S.matches.length+' games still live &mdash; extra courts close as those games finish.</div>';
   if(S.log.length){
     h+='<div class="lbl">Last games</div><div class="card" style="padding:4px 0">'+S.log.slice(0,6).map(function(g){
@@ -750,6 +750,10 @@ render();
 .sc-v{text-align:center;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--dim);padding:7px 0}
 .qk{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px}
 .qk button{background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 15px;font-weight:700}
+.stepr{display:flex;align-items:center;justify-content:center;gap:20px;padding:4px 0}
+.stpb{width:54px;height:54px;border-radius:15px;background:var(--card2);border:1px solid var(--line);font-size:26px;font-weight:700;line-height:1}
+.stpb:disabled{opacity:.28}
+.stpn{font-size:30px;font-weight:800;min-width:48px;text-align:center}
 .crt{display:flex;gap:8px}
 .crt button{flex:1;padding:14px 0;border-radius:11px;background:var(--card2);border:1px solid var(--line);font-weight:700}
 .crt button.on{background:var(--acc);color:#111;border-color:var(--acc)}
