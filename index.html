@@ -560,7 +560,7 @@ function vPlayers(){
 function prow(p){
   var b=busySet(), playing=!!b[p.id];
   return '<div class="prow"><button class="avb" data-ico="'+p.id+'">'+avatar(p,38)+'</button>'+
-    '<div class="pi"><b>'+esc(p.name)+(S.mode==="rating"&&p.tier?'<span class="tg '+p.tier+'">'+tierName(p.tier)+'</span>':'')+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
+    '<div class="pi"><b>'+esc(p.name)+(S.mode==="rating"&&p.tier?'<button class="tg tgx '+p.tier+'" data-tier="'+p.id+'|'+(p.tier==="avg"?"beg":"avg")+'">'+tierName(p.tier)+' &#8646;</button>':'')+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
     '<button class="tog '+(p.out?"":"on")+'" data-out="'+p.id+'">'+(p.out?"Sit out":"Playing")+'</button>'+
     '<button class="del" data-del="'+p.id+'">Remove</button></div>';
 }
@@ -839,7 +839,13 @@ view.addEventListener("click",function(e){
   if(t.dataset.resh){S.next[t.dataset.resh]=null;ensureNext();save();render();return}
   if(t.dataset.tier){
     var tq=t.dataset.tier.split("|"), tp=byId(tq[0]);
-    if(tp){tp.tier=tq[1];tp.q=minQ();save();render()}
+    if(!tp)return;
+    var bz=busySet();
+    if(bz[tp.id]){alertSheet("Still on court",tp.name+" is in a live game. Enter that score first, then change their group.");return}
+    var firstTag=!tp.tier;
+    tp.tier=tq[1];
+    if(firstTag)tp.q=minQ();
+    save();render();
     return;
   }
   if(t.dataset.ico)return iconSheet(t.dataset.ico);
@@ -891,6 +897,8 @@ render();
 .tg{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:6px;margin-left:8px;vertical-align:middle}
 .tg.avg{background:rgba(59,130,246,.18);color:#7fb4ff;border:1px solid rgba(59,130,246,.4)}
 .tg.beg{background:rgba(212,245,20,.14);color:var(--acc);border:1px solid rgba(212,245,20,.35)}
+.tgx{cursor:pointer}
+.tgx:active{opacity:.6}
 .tg.non{background:var(--card2);color:var(--dim);border:1px solid var(--line)}
 .segs{display:flex;gap:8px;margin-bottom:10px}
 .segs button{flex:1;padding:11px;border-radius:11px;background:var(--card2);border:1px solid var(--line);font-weight:700;font-size:14px}
