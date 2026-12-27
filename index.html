@@ -137,7 +137,7 @@ var LS="pbq_openplay_v1";
 var SUPA="https://updxykujarvbvrcnbvkr.supabase.co";
 var KEY="sb_publishable_-2DVKYXD7_N9fPCltaLGpQ_8uhicDAM";
 var ICONS=["🏓","🔥","⚡","⭐","🦅","🐯","🦈","🚀","👑","🍀","🎯","🧊"];
-var S=null, TAB="court", poll=null;
+var S=null, TAB="court", poll=null, ADDTIER="avg";
 function randIcon(){return ICONS[Math.floor(Math.random()*ICONS.length)]}
 function newCode(){var c="",A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";for(var i=0;i<5;i++)c+=A.charAt(Math.floor(Math.random()*A.length));return c}
 function avatar(p,sz){
@@ -148,10 +148,12 @@ function avatar(p,sz){
 
 function uid(){return Math.random().toString(36).slice(2,9)}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null,dropped:[],next:null}}
+function fresh(){return{started:false,courts:1,players:[],matches:[],log:[],startedAt:null,code:null,dropped:[],next:{},mode:null}}
 function save(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function load(){try{var r=localStorage.getItem(LS);if(!r)return null;var o=JSON.parse(r);if(!o||!Array.isArray(o.players))return null;return o}catch(e){return null}}
 S=load()||fresh();
+if(S.started&&!S.mode)S.mode="free";              // sessions started before modes existed
+if(!S.next||Array.isArray(S.next))S.next={};
 
 function byId(id){for(var i=0;i<S.players.length;i++)if(S.players[i].id===id)return S.players[i];return null}
 function busySet(){var s={};S.matches.forEach(function(m){m.a.concat(m.b).forEach(function(i){s[i]=1})});return s}
@@ -185,19 +187,27 @@ function byResult(list){
     return Math.random()-0.5;
   });
 }
-function mustWait(){
-  if(!S.matches.length)return false;         // nothing else running, nothing to wait for
-  var a=waiting();
+function groupsList(){return S.mode==="rating"?["avg","beg"]:["all"]}
+function tierName(g){return g==="beg"?"Beginner":(g==="avg"?"Average":"Up next")}
+function inGroup(p,g){return g==="all"?true:p.tier===g}
+function waitingIn(g){return waiting().filter(function(p){return inGroup(p,g)})}
+function matchesIn(g){return S.matches.filter(function(m){return (m.grp||"all")===g})}
+function unassigned(){return S.mode==="rating"?S.players.filter(function(p){return !p.out&&!p.tier}):[]}
+function mustWait(g){
+  g=g||"all";
+  if(!matchesIn(g).length)return false;      // nothing else running in this group
+  var a=waitingIn(g);
   if(a.length<4)return false;
   var seen={}, fresh=false;
   a.forEach(function(p){ if(!p.lastMatch)fresh=true; else seen[p.lastMatch]=1 });
   if(fresh)return false;                     // someone off the bench: a real group is possible
   return Object.keys(seen).length<=1;        // everyone free came out of the same game
 }
-function pickFour(){
-  var a=waiting();
+function pickFour(g){
+  g=g||"all";
+  var a=waitingIn(g);
   if(a.length<4)return null;
-  if(mustWait())return null;
+  if(mustWait(g))return null;
   return a.slice().sort(function(x,y){
     var qx=qOf(x), qy=qOf(y);
     if(qx!==qy)return qx-qy;                 // 1. anyone owed a game plays first
@@ -237,27 +247,38 @@ function freeCourt(){
   for(var c=1;c<=S.courts;c++)if(!used[c])return c;
   return S.matches.length+1;
 }
-function nextValid(){
-  if(!S.next||S.next.length!==4)return false;
+function nextValid(g){
+  if(!S.next||typeof S.next!=="object"||Array.isArray(S.next))return false;
+  var ids=S.next[g];
+  if(!ids||ids.length!==4)return false;
   var b=busySet(), ok=true;
-  S.next.forEach(function(id){var p=byId(id); if(!p||p.out||b[id])ok=false});
+  ids.forEach(function(id){var p=byId(id); if(!p||p.out||b[id]||!inGroup(p,g))ok=false});
   return ok;
 }
 function ensureNext(){
-  if(nextValid())return false;
-  var f=pickFour();
-  S.next=f?f.map(function(p){return p.id}):null;
-  return true;
+  if(!S.next||typeof S.next!=="object"||Array.isArray(S.next))S.next={};
+  var gs=groupsList();
+  Object.keys(S.next).forEach(function(k){if(gs.indexOf(k)<0)delete S.next[k]});
+  gs.forEach(function(g){
+    if(nextValid(g))return;
+    var f=pickFour(g);
+    S.next[g]=f?f.map(function(p){return p.id}):null;
+  });
 }
-function nextPlayers(){return (S.next||[]).map(byId).filter(function(p){return !!p})}
-function startCourt(c){
+function nextPlayers(g){
+  g=g||"all";
+  if(!S.next||Array.isArray(S.next))return [];
+  return (S.next[g]||[]).map(byId).filter(function(p){return !!p});
+}
+function startCourt(c,g){
+  g=g||"all";
   ensureNext();
-  var four=nextPlayers();
+  var four=nextPlayers(g);
   if(four.length!==4)return false;
   var pr=pairOrdered(four);
-  S.matches.push({id:uid(),court:c,a:[pr[0][0].id,pr[0][1].id],b:[pr[1][0].id,pr[1][1].id]});
+  S.matches.push({id:uid(),court:c,grp:g,a:[pr[0][0].id,pr[0][1].id],b:[pr[1][0].id,pr[1][1].id]});
   S.matches.sort(function(x,y){return x.court-y.court});
-  S.next=null; ensureNext();
+  S.next[g]=null; ensureNext();
   return true;
 }
 function matchOn(c){for(var i=0;i<S.matches.length;i++)if(S.matches[i].court===c)return S.matches[i];return null}
@@ -379,6 +400,7 @@ function swapSheet(mid,pid){
 function menuSheet(){
   openSheet(
     '<div class="sh-t">Session</div><div class="sh-s">'+(S.started?S.log.length+" games played":"not started")+' &middot; build 19d</div>'+
+    (S.started?'':'<button class="btn ghost" id="chMode" style="margin-bottom:12px">Change mode ('+(S.mode==="rating"?"Rating":"Free for all")+')</button>')+
     '<div class="lbl" style="margin-top:0">Courts in use</div>'+
     '<div class="crt" id="crtRow">'+[1,2,3,4,5,6].map(function(n){return '<button data-ct="'+n+'" class="'+(S.courts===n?"on":"")+'">'+n+'</button>'}).join("")+'</div>'+
     (S.log.length?'<button class="btn ghost" id="copyRank" style="margin-top:16px">Copy ranking as text</button>':"")+
@@ -390,6 +412,8 @@ function menuSheet(){
     S.courts=parseInt(n,10);
     save();closeSheet();render();
   });
+  var cm=document.getElementById("chMode");
+  if(cm)cm.onclick=function(){S.mode=null;S.next={};save();closeSheet();render()};
   var cp=document.getElementById("copyRank");
   if(cp)cp.onclick=function(){
     var t="JJSCORE RANKING\n"+ranked().map(function(p,i){return (i+1)+". "+p.name+" — "+p.pts+" pts ("+p.g+" games, "+avg(p)+" avg)"}).join("\n");
@@ -406,7 +430,15 @@ function menuSheet(){
 }
 
 /* ---------- views ---------- */
+function vMode(){
+  return '<div class="empty"><b>How does tonight run?</b>This sets the queue for the whole session.</div>'+
+    '<button class="modec" data-mode="free"><div class="mct">Free for all</div>'+
+      '<div class="mcd">Everyone in one queue. Winners meet winners, fairness keeps games even. Best when the group plays at a similar level.</div></button>'+
+    '<button class="modec" data-mode="rating"><div class="mct">Rating</div>'+
+      '<div class="mcd">You tag each player Average or Beginner. The two groups queue separately and never play each other. One combined leaderboard.</div></button>';
+}
 function vCourt(){
+
   if(!S.started){
     var n=activeCount();
     return '<div class="empty"><b>No session running</b>Let players scan themselves in, or add them yourself.</div>'+
@@ -418,39 +450,69 @@ function vCourt(){
       '<div class="startwrap"><button class="btn startb" id="startS" '+(n<4?"disabled":"")+'>'+(n<4?"Need "+(4-n)+" more player"+(4-n>1?"s":""):"Start session")+'</button></div>';
   }
   ensureNext();
-  var top=maxCourt(), h="", nx=nextPlayers();
-  var inNx={}; nx.forEach(function(p){inNx[p.id]=1});
+  var top=maxCourt(), h="", gs=groupsList();
+  var inNx={};
+  gs.forEach(function(g){nextPlayers(g).forEach(function(p){inNx[p.id]=1})});
   var w=waiting().filter(function(p){return !inNx[p.id]});
+  var una=unassigned();
   h+='<button class="btn ghost" id="showQR" style="margin-bottom:10px">Scan to join</button>'+
      '<button class="btn cmpb" id="showBig" style="margin-bottom:14px">Player screen</button>';
-  h+='<div class="nxt'+(nx.length===4?'':' thin')+'"><div class="mh"><span class="ct">Up next</span>'+
-     (nx.length===4?'<button class="resh" id="reshuf">Shuffle</button>':'<span class="mut">'+(mustWait()?"waiting for other court":"waiting for players")+'</span>')+'</div>'+
-     (nx.length===4
-       ? '<div class="nxg">'+nx.map(function(p){return '<div class="nxp">'+avatar(p,40)+'<span>'+esc(p.name)+'</span></div>'}).join("")+'</div>'
-       : '<div class="mut" style="font-size:13px">'+(mustWait()?"The only free players just played each other. Waiting for the other court so winners can meet winners.":"Four players on the bench and the next game appears here.")+'</div>')+
-     '</div>';
+  if(una.length)h+='<div class="warnc">'+una.length+' player'+(una.length>1?'s':'')+' not yet tagged Average or Beginner &mdash; they can\'t be queued. Tag them on the Players tab.</div>';
+  gs.forEach(function(g){
+    var nx=nextPlayers(g), got=nx.length===4;
+    var avail=waitingIn(g).length;
+    var why = mustWait(g)
+      ? "The only free players just played each other. Waiting for the other court so winners can meet winners."
+      : (S.mode==="rating"
+          ? ("Needs 4 "+tierName(g)+" players free. "+avail+" right now.")
+          : "Four players on the bench and the next game appears here.");
+    h+='<div class="nxt'+(got?'':' thin')+'"><div class="mh"><span class="ct">'+
+       (g==="all"?"Up next":("Up next &middot; "+tierName(g)))+'</span>'+
+       (got?'<button class="resh" data-resh="'+g+'">Shuffle</button>'
+           :'<span class="mut">'+(mustWait(g)?"waiting for other court":"waiting for players")+'</span>')+'</div>'+
+       (got
+         ? '<div class="nxg">'+nx.map(function(p){return '<div class="nxp">'+avatar(p,40)+'<span>'+esc(p.name)+'</span></div>'}).join("")+'</div>'
+         : '<div class="mut" style="font-size:13px">'+why+'</div>')+
+       '</div>';
+  });
   for(var c=1;c<=top;c++){
     var m=matchOn(c);
     if(m){
       var A=m.a.map(byId), B=m.b.map(byId);
-      h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">tap a name to swap</span></div>';
+      h+='<div class="match"><div class="mh"><span class="ct">Court '+c+(S.mode==="rating"?(' &middot; '+tierName(m.grp||"all")):'')+'</span><span class="mut">tap a name to swap</span></div>';
       h+='<div class="team ta">'+A.map(function(p){return '<button class="chip" data-sw="'+m.id+'|'+(p?p.id:"")+'">'+(p?avatar(p,30):'')+'<span>'+esc(p?p.name:"?")+'</span></button>'}).join("")+'</div>';
       h+='<div class="vs">vs</div>';
       h+='<div class="team tb">'+B.map(function(p){return '<button class="chip" data-sw="'+m.id+'|'+(p?p.id:"")+'">'+(p?avatar(p,30):'')+'<span>'+esc(p?p.name:"?")+'</span></button>'}).join("")+'</div>';
       h+='<button class="btn" data-fin="'+m.id+'" style="margin-top:14px">Game finished &mdash; enter score</button></div>';
     } else if(c<=S.courts){
-      h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">free</span></div>'+
-        '<button class="btn" data-start="'+c+'" '+(nx.length===4?"":"disabled")+'>'+
-        (nx.length===4?("Put Up next on court "+c)
-          :(mustWait()?"Waiting for other court to finish"
-            :("Need "+Math.max(1,4-(nx.length+w.length))+" more player(s)")))+'</button></div>';
+      var ready=gs.filter(function(g){return nextPlayers(g).length===4});
+      if(ready.length>1){
+        // the group that has been kept waiting longest is offered first
+        ready.sort(function(x,y){
+          function dues(g){var m=0;nextPlayers(g).forEach(function(p){if((p.wait||0)>m)m=p.wait||0});return m}
+          function fewest(g){var m=1e9;nextPlayers(g).forEach(function(p){if(qOf(p)<m)m=qOf(p)});return m}
+          var d=dues(y)-dues(x); if(d)return d;
+          return fewest(x)-fewest(y);
+        });
+      }
+      var body;
+      if(ready.length){
+        body=ready.map(function(g,i){
+          return '<button class="btn'+(i?" ghost":"")+'" data-start="'+c+'|'+g+'" style="margin-bottom:8px">Put '+
+                 (g==="all"?"Up next":tierName(g))+' on court '+c+'</button>';
+        }).join("");
+      } else {
+        var anyWait=gs.some(function(g){return mustWait(g)});
+        body='<button class="btn" disabled>'+(anyWait?"Waiting for other court to finish":"Not enough players yet")+'</button>';
+      }
+      h+='<div class="match"><div class="mh"><span class="ct">Court '+c+'</span><span class="mut">free</span></div>'+body+'</div>';
     }
   }
   h+='<div class="lbl">Bench &middot; '+w.length+'</div>';
   if(!w.length){h+='<div class="card mut" style="text-align:center">Nobody waiting.</div>'}
   else{
     h+='<div class="card" style="padding:4px 0">'+w.map(function(p,i){
-      return '<div class="qrow"><span class="qn">'+(i+1)+'</span>'+avatar(p,30)+'<b>'+esc(p.name)+'</b><span class="mut">'+((p.w||0)+'W-'+(p.l||0)+'L')+(p.last?(p.last==="w"?' &middot; <span class="win">won last</span>':' &middot; <span class="lose">lost last</span>'):'')+'</span></div>'
+      return '<div class="qrow"><span class="qn">'+(i+1)+'</span>'+avatar(p,30)+'<b>'+esc(p.name)+(S.mode==="rating"?'<span class="tg '+(p.tier||"non")+'">'+(p.tier?tierName(p.tier):"?")+'</span>':'')+'</b><span class="mut">'+((p.w||0)+'W-'+(p.l||0)+'L')+(p.last?(p.last==="w"?' &middot; <span class="win">won last</span>':' &middot; <span class="lose">lost last</span>'):'')+'</span></div>'
     }).join("")+'</div>';
   }
   h+='<div class="lbl">Courts in use</div>'+'<div class="stepr" id="crtRow2">'+'<button class="stpb" data-ct="'+Math.max(1,S.courts-1)+'"'+(S.courts<=1?" disabled":"")+'>&minus;</button>'+'<span class="stpn">'+S.courts+'</span>'+'<button class="stpb" data-ct="'+Math.min(8,S.courts+1)+'"'+(S.courts>=8?" disabled":"")+'>+</button>'+'</div>';
@@ -468,10 +530,26 @@ function vCourt(){
 }
 
 function vPlayers(){
-  var h='<form id="addF" class="addr"><input id="addI" placeholder="Player name" autocomplete="off" enterkeyhint="done" maxlength="24"><button type="submit">Add</button></form>'+
+  var h="";
+  if(S.mode==="rating"){
+    if(!ADDTIER)ADDTIER="avg";
+    h+='<div class="lbl" style="margin-top:0">Add as</div><div class="segs" id="segT">'+
+       ['avg','beg'].map(function(t){return '<button data-seg="'+t+'" class="'+(ADDTIER===t?"on":"")+'">'+tierName(t)+'</button>'}).join("")+
+       '</div>';
+  }
+  h+='<form id="addF" class="addr"><input id="addI" placeholder="Player name" autocomplete="off" enterkeyhint="done" maxlength="24"><button type="submit">Add</button></form>'+
     '<div class="amsg" id="amsg"></div>';
+  var una=unassigned();
+  if(una.length){
+    h+='<div class="lbl">Not tagged yet &middot; '+una.length+'</div><div class="card" style="padding:4px 0">'+
+      una.map(function(p){
+        return '<div class="prow">'+avatar(p,38)+'<div class="pi"><b>'+esc(p.name)+'</b><span class="mut">scanned in &mdash; pick a group</span></div>'+
+          '<button class="tgb avg" data-tier="'+p.id+'|avg">Average</button>'+
+          '<button class="tgb beg" data-tier="'+p.id+'|beg">Beginner</button></div>';
+      }).join("")+'</div>';
+  }
   if(!S.players.length)return h+'<div class="empty"><b>No players yet</b>Type a name and tap Add. Do this for everyone who showed up.</div>';
-  var on=S.players.filter(function(p){return !p.out}), off=S.players.filter(function(p){return p.out});
+  var on=S.players.filter(function(p){return !p.out&&!(S.mode==="rating"&&!p.tier)}), off=S.players.filter(function(p){return p.out});
   h+='<div class="lbl">In rotation &middot; '+on.length+'</div><div class="card" style="padding:4px 0">';
   h+=on.map(function(p){return prow(p)}).join("")+'</div>';
   if(off.length){
@@ -482,7 +560,7 @@ function vPlayers(){
 function prow(p){
   var b=busySet(), playing=!!b[p.id];
   return '<div class="prow"><button class="avb" data-ico="'+p.id+'">'+avatar(p,38)+'</button>'+
-    '<div class="pi"><b>'+esc(p.name)+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
+    '<div class="pi"><b>'+esc(p.name)+(S.mode==="rating"&&p.tier?'<span class="tg '+p.tier+'">'+tierName(p.tier)+'</span>':'')+'</b><span class="mut">'+p.pts+' pts &middot; '+p.g+' games'+(playing?' &middot; on court':'')+'</span></div>'+
     '<button class="tog '+(p.out?"":"on")+'" data-out="'+p.id+'">'+(p.out?"Sit out":"Playing")+'</button>'+
     '<button class="del" data-del="'+p.id+'">Remove</button></div>';
 }
@@ -498,7 +576,7 @@ function vRank(){
       var med=place===1?"\uD83E\uDD47":(place===2?"\uD83E\uDD48":"\uD83E\uDD49");
       return '<div class="pod p'+place+'"><div class="pmed">'+med+'</div>'+
         avatar(p,place===1?76:(place===2?58:48))+
-        '<div class="pname">'+esc(p.name)+'</div>'+
+        '<div class="pname">'+esc(p.name)+'</div>'+(S.mode==="rating"&&p.tier?'<div class="pavg"><span class="tg '+p.tier+'">'+tierName(p.tier)+'</span></div>':'')+
         '<div class="ppts">'+p.pts+'</div>'+
         '<div class="pavg">'+p.g+' g &middot; '+avg(p)+' avg</div></div>';
     }
@@ -508,7 +586,7 @@ function vRank(){
   if(rest.length)h+='<div class="card" style="padding:4px 0">'+rest.map(function(p,i){
     var pc=mx?Math.max(4,Math.round(p.pts/mx*100)):4;
     return '<div class="rrow"><span class="rk">'+(startAt+i+1)+'</span>'+avatar(p,36)+
-      '<div class="rb"><div class="rn"><b>'+esc(p.name)+'</b><span class="mut">'+p.g+' g &middot; '+avg(p)+' avg</span></div>'+
+      '<div class="rb"><div class="rn"><b>'+esc(p.name)+(S.mode==="rating"&&p.tier?'<span class="tg '+p.tier+'">'+tierName(p.tier)+'</span>':'')+'</b><span class="mut">'+p.g+' g &middot; '+avg(p)+' avg</span></div>'+
       '<div class="bar"><i style="width:'+pc+'%"></i></div></div>'+
       '<span class="rp">'+p.pts+'</span></div>';
   }).join("")+'</div>';
@@ -534,7 +612,7 @@ function pollOnce(){
       if(gone.indexOf(r.id)>-1)return;
       var nm=String(r.name||"").slice(0,24); if(!nm)return;
       if(S.players.some(function(p){return p.name.toLowerCase()===nm.toLowerCase()}))return;
-      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,q:minQ(),w:0,l:0,last:null,lastMatch:null,partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
+      S.players.push({id:uid(),rid:r.id,name:nm,g:0,pts:0,out:false,wait:0,q:minQ(),w:0,l:0,last:null,lastMatch:null,tier:null,partners:[],icon:r.icon||randIcon(),photo:r.photo||null});
       add++;
     });
     if(add){save();render()}
@@ -706,15 +784,27 @@ if(window.visualViewport)window.visualViewport.addEventListener("resize",functio
 /* ---------- render ---------- */
 var view=document.getElementById("view");
 function render(){
-  document.getElementById("hsub").textContent = S.started ? (activeCount()+" players &middot; "+S.courts+" court"+(S.courts>1?"s":"")).replace("&middot;","·") : "no session";
+  document.getElementById("hsub").textContent = !S.mode ? "choose a mode"
+  : (S.started ? (activeCount()+" players · "+S.courts+" court"+(S.courts>1?"s":"")+(S.mode==="rating"?" · rating":""))
+               : (S.mode==="rating"?"rating mode":"free for all"));
   ["court","players","rank"].forEach(function(t){document.getElementById("t-"+t).setAttribute("aria-selected",TAB===t?"true":"false")});
+  if(!S.mode){
+    document.body.classList.add("nomode");
+    view.innerHTML=vMode();
+    return;
+  }
+  document.body.classList.remove("nomode");
   view.innerHTML = TAB==="court"?vCourt():TAB==="players"?vPlayers():vRank();
 
   if(big.classList.contains("on"))renderBig();
   var sb=document.getElementById("showBig"); if(sb)sb.onclick=function(){renderBig();big.classList.add("on");fitVH(big)};
   var sq=document.getElementById("showQR"); if(sq)sq.onclick=qrSheet;
-  var rs=document.getElementById("reshuf");
-  if(rs)rs.onclick=function(){S.next=null;ensureNext();save();render()};
+  var sg=document.getElementById("segT");
+  if(sg)sg.addEventListener("click",function(e){
+    var b=e.target.closest("[data-seg]"); if(!b)return;
+    ADDTIER=b.dataset.seg; render();
+    setTimeout(function(){var i=document.getElementById("addI");if(i)i.focus()},0);
+  });
   var gp=document.getElementById("goPlayers"); if(gp)gp.onclick=function(){TAB="players";render()};
   var cr=document.getElementById("crtRow2");
   if(cr)cr.addEventListener("click",function(e){
@@ -735,7 +825,7 @@ function render(){
     var dup=null;
     S.players.forEach(function(p){if(p.name.toLowerCase()===v.toLowerCase())dup=p});
     if(dup){say(dup.name+" is already in this session"+(dup.out?" (sitting out \u2014 switch them back to Playing)":"")+".");return}
-    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,q:minQ(),w:0,l:0,last:null,lastMatch:null,partners:[],icon:randIcon(),photo:null});
+    S.players.push({id:uid(),name:v.slice(0,24),g:0,pts:0,out:false,wait:0,q:minQ(),w:0,l:0,last:null,lastMatch:null,tier:(S.mode==='rating'?(ADDTIER||'avg'):null),partners:[],icon:randIcon(),photo:null});
     i.value="";save();render();
     var am2=document.getElementById("amsg");
     if(am2){am2.className="amsg ok";am2.textContent="Added "+v+" \u2014 tap their avatar for icon or photo."}
@@ -743,10 +833,21 @@ function render(){
   };
 }
 view.addEventListener("click",function(e){
-  var t=e.target.closest("[data-fin],[data-sw],[data-out],[data-del],[data-start],[data-ico]");
+  var t=e.target.closest("[data-fin],[data-sw],[data-out],[data-del],[data-start],[data-ico],[data-mode],[data-resh],[data-tier]");
   if(!t)return;
+  if(t.dataset.mode){S.mode=t.dataset.mode;S.next={};save();render();return}
+  if(t.dataset.resh){S.next[t.dataset.resh]=null;ensureNext();save();render();return}
+  if(t.dataset.tier){
+    var tq=t.dataset.tier.split("|"), tp=byId(tq[0]);
+    if(tp){tp.tier=tq[1];tp.q=minQ();save();render()}
+    return;
+  }
   if(t.dataset.ico)return iconSheet(t.dataset.ico);
-  if(t.dataset.start){if(startCourt(parseInt(t.dataset.start,10))){save();render()}return}
+  if(t.dataset.start){
+    var sp=String(t.dataset.start).split("|");
+    if(startCourt(parseInt(sp[0],10),sp[1]||"all")){save();render()}
+    return;
+  }
   if(t.dataset.fin)return scoreSheet(t.dataset.fin);
   if(t.dataset.sw){var q=t.dataset.sw.split("|");return swapSheet(q[0],q[1])}
   if(t.dataset.out){
@@ -782,6 +883,22 @@ render();
 </script>
 
 <style>
+.nomode nav{display:none}
+.modec{display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:12px}
+.modec:active{border-color:var(--acc)}
+.mct{font-size:18px;font-weight:800;margin-bottom:6px}
+.mcd{font-size:13px;line-height:1.5;color:var(--dim)}
+.tg{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 7px;border-radius:6px;margin-left:8px;vertical-align:middle}
+.tg.avg{background:rgba(59,130,246,.18);color:#7fb4ff;border:1px solid rgba(59,130,246,.4)}
+.tg.beg{background:rgba(212,245,20,.14);color:var(--acc);border:1px solid rgba(212,245,20,.35)}
+.tg.non{background:var(--card2);color:var(--dim);border:1px solid var(--line)}
+.segs{display:flex;gap:8px;margin-bottom:10px}
+.segs button{flex:1;padding:11px;border-radius:11px;background:var(--card2);border:1px solid var(--line);font-weight:700;font-size:14px}
+.segs button.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.tgb{font-size:11px;font-weight:800;padding:8px 10px;border-radius:9px;flex:none;margin-left:6px}
+.tgb.avg{background:rgba(59,130,246,.2);color:#9cc5ff;border:1px solid rgba(59,130,246,.45)}
+.tgb.beg{background:rgba(212,245,20,.16);color:var(--acc);border:1px solid rgba(212,245,20,.4)}
+.warnc{background:rgba(255,196,0,.1);border:1px solid rgba(255,196,0,.35);color:#ffd45e;border-radius:12px;padding:11px 13px;font-size:13px;margin-bottom:12px}
 .nxt{background:linear-gradient(180deg,rgba(212,245,20,.07),rgba(212,245,20,.02));border:1px solid rgba(212,245,20,.28);border-radius:16px;padding:14px;margin-bottom:12px}
 .nxt.thin{background:var(--card);border-color:var(--line)}
 .nxg{display:flex;gap:8px}
